@@ -36,10 +36,17 @@ extension View {
     ///
     /// Measured again once shown (`SegmentedControlRemeasure`): SwiftUI sized the system's bar to
     /// its segments' own widths while the bar spreads them equally, and it widened on the first click.
-    func choiceBar() -> some View {
-        pickerStyle(.tabs)
-            .buttonBorderShape(.capsule)
-            .background(SegmentedControlRemeasure())
+    /// (macOS 26 has no tabs role: its plain segmented control.)
+    @ViewBuilder func choiceBar() -> some View {
+        if #available(macOS 27.0, *) {
+            pickerStyle(.tabs)
+                .buttonBorderShape(.capsule)
+                .background(SegmentedControlRemeasure())
+        } else {
+            pickerStyle(.segmented)
+                .buttonBorderShape(.capsule)
+                .background(SegmentedControlRemeasure())
+        }
     }
 }
 

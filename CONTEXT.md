@@ -28,7 +28,7 @@ On a screen without a notch (a monitor, a MacBook Air M1) it comes out of a notc
 
 - **MacBook owners with a notch** first of all, who want the notch to be useful and the Mac to feel
   like an iPhone's Dynamic Island. A notch is not required: it works on other screens too. It needs
-  Apple silicon and macOS 27.
+  Apple silicon or Intel, macOS 26 or later (tried on macOS 27, Apple silicon only).
 - People who care about **looks**: it must feel native — Apple's glass, concentric corners, system
   controls, nothing overflowing — and smooth: dropped frames are noticed at once.
 - People on **battery**: it runs all day, so its energy use (Activity Monitor's Energy Impact) is

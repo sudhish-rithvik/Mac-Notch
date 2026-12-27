@@ -16,3 +16,4 @@ commit; empty it once the release is out.
 - Volume and brightness are shown by macOS itself again; the notch no longer shows them or takes their keys.
 - Voice to Text on Home: press the microphone, speak, and each phrase is typed where the cursor is, in any app, with the fillers, repeats and slips of the tongue taken out and the grammar put right; Stop when done. The last dictation can be copied. It needs Accessibility. The speech is turned into text on the Mac itself, and nothing is kept.
 - A smaller, lighter app: 13 MB on disk instead of 51, and a little less power and memory in use.
+- Runs on macOS 26 and on Intel Macs too, not only on macOS 27 (not yet tried on either).

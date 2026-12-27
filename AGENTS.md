@@ -8,7 +8,7 @@ What the app is and who it is for: [CONTEXT.md](CONTEXT.md). Why things are the 
 
 ```
 Mac-Notch/
-├── Package.swift                  ← SwiftPM: NotchIsland (exe) + NotchIslandKit (lib) + tests; Swift 6, macOS 27
+├── Package.swift                  ← SwiftPM: NotchIsland (exe) + NotchIslandKit (lib) + tests; Swift 6, macOS 26
 ├── Sources/
 │   ├── NotchIsland/               ← one line: NotchIslandApp.main()
 │   ├── NotchIslandAgentHook/      ← the small program Claude Code's hooks start (Contents/Helpers)
@@ -31,6 +31,7 @@ Mac-Notch/
 │   ├── logs.sh                    ← the app's log
 │   ├── first-launch.sh            ← a copy that starts as on a new Mac: its permission questions (`clean` takes it away)
 │   ├── make-dmg.sh                ← release image; refuses a wrong signer
+│   ├── make-personal-dmg.sh       ← build/Mac-Notch.dmg for the user's own Macs, unsigned, Apple silicon + Intel
 │   └── perf/                      ← energy / FPS measuring tools (README.md explains them)
 ├── .claude/skills/whats-new/      ← how What's New and the release notes are written, every release
 ├── docs/

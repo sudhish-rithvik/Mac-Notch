@@ -4,6 +4,7 @@
 #   Scripts/build.sh                 debug build
 #   CONFIG=release Scripts/build.sh  optimised build
 #   SIGN_ID="Apple Development: …"   override the signing identity
+#   UNIVERSAL=1                      for Apple silicon and Intel (the image for other Macs)
 #   NO_HARDENED=1                    a release build without the hardened runtime, for measuring:
 #                                    sample, leaks, footprint, heap and vmmap need the task port,
 #                                    which the runtime keeps to itself (make-dmg.sh refuses it)
@@ -31,10 +32,13 @@ esac
 
 cd "$ROOT"
 
-echo "==> swift build -c $CONFIG"
-xcrun swift build -c "$CONFIG" --product NotchIsland
-xcrun swift build -c "$CONFIG" --product NotchIslandAgentHook
-BIN_DIR="$(xcrun swift build -c "$CONFIG" --show-bin-path)"
+ARCHS=()
+if [[ "${UNIVERSAL:-}" == 1 ]]; then ARCHS=(--arch arm64 --arch x86_64); fi
+
+echo "==> swift build -c $CONFIG ${ARCHS[*]-}"
+xcrun swift build -c "$CONFIG" ${ARCHS[@]+"${ARCHS[@]}"} --product NotchIsland
+xcrun swift build -c "$CONFIG" ${ARCHS[@]+"${ARCHS[@]}"} --product NotchIslandAgentHook
+BIN_DIR="$(xcrun swift build -c "$CONFIG" ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)"
 
 echo "==> assembling ${APP#"$ROOT"/}"
 rm -rf "$APP"
@@ -49,7 +53,7 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 /usr/libexec/PlistBuddy -c "Add :NIBuildConfiguration string $CONFIG" "$APP/Contents/Info.plist"
 # Icon Composer supplies the system appearances in Assets.car and the full-size fallback for the DMG.
 xcrun actool "$ROOT/Support/AppIcon.icon" --compile "$APP/Contents/Resources" \
-  --platform macosx --target-device mac --minimum-deployment-target 27.0 \
+  --platform macosx --target-device mac --minimum-deployment-target 26.0 \
   --app-icon AppIcon --standalone-icon-behavior all \
   --output-partial-info-plist "$ROOT/build/AppIcon.plist" --output-format human-readable-text
 # The licences of the code built into the app (the adapter brings its own, in its folder).

@@ -24,7 +24,7 @@ struct PageBar: NSViewRepresentable {
     func makeNSView(context: Context) -> Bar {
         let bar = Bar()
         bar.trackingMode = .selectOne
-        bar.role = .tabs
+        if #available(macOS 27.0, *) { bar.role = .tabs }
         bar.borderShape = .capsule
         bar.segmentDistribution = .fillEqually
         bar.target = context.coordinator

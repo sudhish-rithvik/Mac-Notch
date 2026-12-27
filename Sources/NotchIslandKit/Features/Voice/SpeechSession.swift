@@ -11,14 +11,14 @@ nonisolated final class SpeechSession: @unchecked Sendable {
         var isFinal: Bool
     }
 
-    enum Failure: Error { case noLanguage }
+    enum Failure: Error { case noLanguage, noFormat }
 
     /// What it listens in.
     let language: Locale
     private let transcriber: SpeechTranscriber
     private let analyzer: SpeechAnalyzer
     /// Used by one thread at a time: the sound's while it runs, then `finish`'s.
-    private let converter: AnalyzerInputConverter
+    private let converter: any SpeechInputConverter
     private let input: AsyncStream<AnalyzerInput>.Continuation
 
     /// Ready to be fed. The user's own language, else English.
@@ -30,7 +30,12 @@ nonisolated final class SpeechSession: @unchecked Sendable {
         transcriber = SpeechTranscriber(locale: language, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
         if let download = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await download.downloadAndInstall() }
         analyzer = SpeechAnalyzer(modules: [transcriber])
-        converter = try await AnalyzerInputConverter.converter(compatibleWith: [transcriber])
+        if #available(macOS 27.0, *) {
+            converter = SystemInputConverter(converter: try await AnalyzerInputConverter.converter(compatibleWith: [transcriber]))
+        } else {
+            guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { throw Failure.noFormat }
+            converter = ResamplingInputConverter(to: format)
+        }
         let (stream, input) = AsyncStream.makeStream(of: AnalyzerInput.self)
         self.input = input
         try await analyzer.start(inputSequence: stream)

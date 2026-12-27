@@ -50,7 +50,8 @@ import Testing
         let (found, other) = bars(window)
         let own = try #require(found), system = try #require(other)
         #expect(own.frame.size == system.frame.size)
-        #expect(own.role == system.role && own.borderShape == system.borderShape && own.controlSize == system.controlSize)
+        if #available(macOS 27.0, *) { #expect(own.role == system.role) }
+        #expect(own.borderShape == system.borderShape && own.controlSize == system.controlSize)
         #expect(own.segmentDistribution == system.segmentDistribution)
         #expect(own.font?.pointSize == system.font?.pointSize)
         #expect((0..<4).allSatisfy { own.image(forSegment: $0)?.size == system.image(forSegment: $0)?.size && own.imageScaling(forSegment: $0) == system.imageScaling(forSegment: $0) })
