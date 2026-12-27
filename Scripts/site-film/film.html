@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!-- The website's film, made of the page's own Mac and pictures of the island. window.draw(seconds) puts everything where it
+     stands at that moment; render.mjs photographs it frame by frame. ?tall: the upright one, for phones. To look at it:
+     serve this repository and open …/Scripts/site-film/film.html?play -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NotchIsland, the film</title>
+<link rel="stylesheet" href="../../website/css/base.css">
+<link rel="stylesheet" href="../../website/css/home.css">
+<style>
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  :root { --pt: 1.72px; --top: 74px; --rest: 700px; }
+  html.tall { --pt: 2.204px; --top: 250px; --rest: 1190px; }
+  html, body { overflow: hidden; background: #000; }
+  #film { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+  .tall #film { width: 1080px; height: 1920px; }
+  .stage { position: absolute; inset: 0; height: auto; }
+  .stage::after { inset: 470px 0 0; }
+  .tall .stage::after { inset: 860px 0 0; }
+  .tall .mac { border-radius: 0; } .tall .screen { border-radius: 0; } .tall .mac-bar { display: none; }
+  .walls img { opacity: 0; }
+  .say { position: absolute; z-index: 4; left: 0; right: 0; top: 728px; text-align: center; font-size: 124px; font-weight: 600; letter-spacing: -.045em; line-height: 1.04; }
+  .tall .say { top: 1230px; font-size: 112px; }
+  .say i { display: inline-block; font-style: normal; will-change: transform; }
+  #pointer { position: absolute; z-index: 50; left: 0; top: 0; width: calc(25 * var(--pt)); height: calc(25 * var(--pt)); filter: drop-shadow(0 4px 7px #0007); transform-origin: 15% 10%; }
+  .fit img { opacity: 0; }
+  .fit { overflow: visible; }
+  .fit-handle { right: calc(-14 * var(--pt)); bottom: calc(-14 * var(--pt)); width: calc(28 * var(--pt)); height: calc(28 * var(--pt)); }
+  .fit-handle::before { width: calc(13 * var(--pt)); height: calc(13 * var(--pt)); box-shadow: 0 0 0 calc(3 * var(--pt)) #ffffff40; }
+  #end { position: absolute; z-index: 5; inset: 0; display: grid; place-content: center; justify-items: center; }
+  #end img { width: 220px; height: 220px; }
+  #end p { margin-top: 34px; font-size: 128px; font-weight: 600; letter-spacing: -.05em; line-height: 1; }
+  #end small { margin-top: 30px; font-size: 34px; color: #a1a1a8; letter-spacing: -.01em; }
+</style>
+</head>
+<body>
+<div id="film">
+  <div class="stage" id="stage">
+    <div class="mac" id="mac"><div class="screen">
+      <div class="walls"></div>
+      <div class="mac-bar"><span><b>Finder</b>File Edit View</span><span><svg viewBox="0 0 18 14" fill="currentColor"><path d="M9 13.200 6.700 10.500a3.400 3.400 0 0 1 4.600 0zM3.900 7.300l1.500 1.700a5.400 5.400 0 0 1 7.200 0l1.500-1.700a7.700 7.700 0 0 0-10.200 0zM.9 4l1.500 1.700a10 10 0 0 1 13.200 0L17.100 4a12.300 12.300 0 0 0-16.200 0z"/></svg><svg viewBox="0 0 27 13" fill="none" stroke="currentColor"><rect x=".6" y=".6" width="22" height="11.800" rx="3.600" stroke-opacity=".5"/><rect x="2.400" y="2.400" width="14.500" height="8.200" rx="2" fill="currentColor" stroke="none"/><path d="M24.800 4.600v3.800" stroke-width="1.700" stroke-linecap="round" stroke-opacity=".5"/></svg>9:41</span></div>
+      <div class="file is-on"><img src="../../website/media/dunes.webp"><span>Dunes.png</span></div>
+      <div class="win is-on"><div class="win-bar"><i></i><i></i><i></i></div><div class="win-text"><b>For the call</b>Thank Nora for the photos<br>Two dates for the launch<br>Ask who tests on Friday</div></div>
+      <div class="isle" id="isle"><div class="isle-body"><span class="camera"></span>
+        <div class="scene" data-scene="board"><div class="board"><div class="board-cells"></div><div class="fit"><span class="fit-handle"></span></div></div></div>
+      </div></div>
+      <svg id="pointer" viewBox="0 0 28 28"><path d="M5 2.500v18.200c0 .9 1 1.300 1.700.7l4.400-4.200 3 6.900c.3.600 1 .9 1.600.6l2.200-1c.6-.3.900-1 .6-1.600l-3-6.700h6c.9 0 1.300-1 .7-1.700L6.700 1.800C6 1.200 5 1.600 5 2.500z" fill="#000" stroke="#fff" stroke-width="1.700"/></svg>
+    </div></div>
+  </div>
+  <div id="end"><img src="../../website/media/icon-256.png"><p>NotchIsland</p><small>$5, once. For macOS 27 on Apple silicon.</small></div>
+</div>
+<script src="film.js"></script>
+</body>
+</html>

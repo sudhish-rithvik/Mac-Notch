@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- The desktops behind the island on the website: folds of light in each part's colours. desktops.mjs photographs them. -->
+<meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script>
+const LOOKS = {
+  // deep, middle, light, rim: from the shadow of a fold to its edge. The last is where the folds lie.
+  dawn: ["#140b14", "#6b3a3f", "#e8b48c", "#fff3e2", 2], rose: ["#12061a", "#6a1546", "#f0616c", "#ffd9cc", 2.2], slate: ["#06080e", "#2c3a52", "#8fa9c6", "#eef6ff", 1.85], sea: ["#030d18", "#0c4a5e", "#52bfae", "#e0fff4", 2.35],
+  night: ["#07061a", "#322a7a", "#8f82ee", "#ebe6ff", 2.1], sand: ["#160a0c", "#7a4024", "#e6b15e", "#fff3d4", 1.95], sky: ["#060a24", "#1c3aa0", "#62a4f8", "#e2f2ff", 2.28], leaf: ["#04100f", "#14524a", "#8fc878", "#f1ffe0", 2.05],
+};
+const c = document.getElementById("c"), gl = c.getContext("webgl2", { preserveDrawingBuffer: true, antialias: false });
+const VS = "#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}";
+const FS = `#version 300 es
+precision highp float; out vec4 o; uniform vec2 size; uniform vec3 c0,c1,c2,c3; uniform float seed;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+// Where fold i's edge runs at height y, and how steep it is there.
+float edge(float i,float y){ float a=seed+i*1.7; return -.12+i*.235+.17*sin(y*2.5+a)+.09*sin(y*4.1+a*2.3)+(y-.5)*(.62-.05*i); }
+void main(){
+  vec2 u=gl_FragCoord.xy/size; float asp=size.x/size.y; vec3 col=mix(c0,c1,.55*smoothstep(-.1,1.1,u.x+u.y*.35));
+  for(float i=0.;i<6.;i++){
+    float e=edge(i,u.y), k=(edge(i,u.y+.002)-edge(i,u.y-.002))/.004/asp, d=(u.x-e)*asp/sqrt(1.+k*k*asp*asp/ (asp*asp));
+    float px=1.4/size.y, on=smoothstep(-px,px,d);
+    // Each fold lies over the one before it: dark where it begins, light far in, a bright rim along its edge.
+    float t=1.-exp(-max(d,0.)*2.1), sheen=.5+.5*sin(u.y*3.2+i*1.9+seed);
+    vec3 f=mix(c0*.75,mix(c1,c2,.25+.6*sheen),smoothstep(0.,.95,t));
+    f=mix(f,c2,.35*exp(-pow((d-.34-.1*sheen)*3.4,2.))*sheen);
+    col=mix(col,f,on);
+    // The light the fold's edge throws on the one behind it.
+    float back=exp(-max(-d,0.)*(7.5+4.*sheen))*(1.-on); col=mix(col,mix(c2,c3,.25),back*(.28+.5*sheen));
+    float rim=exp(-abs(d)/(px*1.1)); col=mix(col,c3,rim*(.35+.5*sheen));
+  }
+  col*=mix(1.,.72,smoothstep(.35,1.,distance(u,vec2(.5,.62))*1.15));
+  o=vec4(col+(hash(gl_FragCoord.xy)-.5)/170.,1);
+}`;
+const prog = gl.createProgram();
+for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(prog, x); }
+gl.linkProgram(prog); gl.useProgram(prog); gl.bindVertexArray(gl.createVertexArray());
+// The colours as light, or the middle tones turn to mud.
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+window.paint = (look, w, h, seed = LOOKS[look][4]) => {
+  c.width = w; c.height = h; gl.viewport(0, 0, w, h);
+  LOOKS[look].slice(0, 4).forEach((v, i) => gl.uniform3fv(gl.getUniformLocation(prog, "c" + i), rgb(v)));
+  gl.uniform2f(gl.getUniformLocation(prog, "size"), w, h); gl.uniform1f(gl.getUniformLocation(prog, "seed"), seed); gl.drawArrays(gl.TRIANGLES, 0, 3);
+};
+window.webp = (q) => new Promise((r) => c.toBlob((b) => { const f = new FileReader(); f.onload = () => r(f.result.split(",")[1]); f.readAsDataURL(b); }, "image/webp", q));
+if (location.hash) paint(location.hash.slice(1), innerWidth, innerHeight);
+</script>

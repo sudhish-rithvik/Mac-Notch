@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NotchIsland: put your Mac’s notch to use</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="The notch on your MacBook, awake: live activities, AI agents, lyrics, a clever shelf, a storage cleaner and 60 widgets you shape yourself.">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Point at the notch.">
+<meta property="og:description" content="Live activities, AI agents, lyrics, a clever shelf and 60 widgets you shape yourself, in the notch of your MacBook.">
+<link rel="canonical" href="https://vdavid0814.github.io/notch-island-public/">
+<meta property="og:url" content="https://vdavid0814.github.io/notch-island-public/">
+<meta property="og:image" content="https://vdavid0814.github.io/notch-island-public/media/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="NotchIsland open under a MacBook’s notch">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="media/icon-64.png">
+<link rel="apple-touch-icon" href="media/icon-256.png">
+<link rel="preload" as="image" href="media/desktops/dawn.webp" type="image/webp">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="menu">
+  <a class="brand" href="#top" aria-label="NotchIsland, top of the page"><img src="media/icon-64.png" width="24" height="24" alt=""><span>NotchIsland</span></a>
+  <nav aria-label="Main"><a href="features.html">Features</a><a href="#compare">Compare</a><a href="#questions">Questions</a></nav>
+</header>
+
+<main id="main">
+
+<div class="tour" id="top">
+
+  <!-- One Mac for the whole tour: it stays while the words go by, and its island changes with them. -->
+  <div class="stage" id="stage">
+    <div class="mac" id="mac">
+      <div class="screen">
+        <div class="walls" id="walls"><img src="media/desktops/dawn.webp" class="is-on" data-wall="dawn" alt=""></div>
+        <div class="mac-bar" aria-hidden="true"><span><b id="app-name">Finder</b>File Edit View Go Window</span><span><svg viewBox="0 0 18 14" fill="currentColor"><path d="M9 13.200 6.700 10.500a3.400 3.400 0 0 1 4.600 0zM3.900 7.300l1.500 1.700a5.400 5.400 0 0 1 7.200 0l1.500-1.700a7.700 7.700 0 0 0-10.200 0zM.9 4l1.500 1.700a10 10 0 0 1 13.200 0L17.100 4a12.300 12.300 0 0 0-16.200 0z"/></svg><svg viewBox="0 0 27 13" fill="none" stroke="currentColor"><rect x=".6" y=".6" width="22" height="11.800" rx="3.600" stroke-opacity=".5"/><rect x="2.400" y="2.400" width="14.500" height="8.200" rx="2" fill="currentColor" stroke="none"/><path d="M24.800 4.600v3.800" stroke-width="1.700" stroke-linecap="round" stroke-opacity=".5"/></svg><time>Thu 24 Dec 9:41</time></span></div>
+
+        <!-- What is open on the Mac behind the island -->
+        <div class="desk" aria-hidden="true">
+          <div class="app dark" data-desk="agents" style="--aw:880;--ah:420">
+            <div class="app-bar"><i></i><i></i><i></i><span>weather-app — forecast.ts</span></div>
+            <div class="editor">
+              <ul><li class="up">weather-app</li><li>src</li><li class="on">forecast.ts</li><li>map.ts</li><li>rain.ts</li><li>settings.ts</li><li class="up">tests</li><li>forecast.test.ts</li></ul>
+<pre><s>import</s> { settings } <s>from</s> <u>"./settings"</u>;
+<s>import</s> { tiles } <s>from</s> <u>"./map"</u>;
+
+<em>// A week of weather at most</em>
+<s>export function</s> <b>week</b>(forecast) {
+  <s>const</s> days = settings.days;
+  <s>return</s> forecast.slice(0, days);
+}
+
+<s>export function</s> <b>rain</b>(hour) {
+  <s>return</s> tiles.filter((t) => t.hour === hour);
+}</pre>
+              <div class="term"><b>✳ Claude Code</b><p>&gt; Show the rain on the map</p><p><q>●</q> The tiles load now.</p><p><q>●</q> <b>Bash</b>(npm run build &amp;&amp; npm test)</p><p class="wait">Waiting for your OK…</p></div>
+            </div>
+          </div>
+
+          <div class="app dark" data-desk="lyrics" style="--aw:640;--ah:470">
+            <div class="app-bar"><i></i><i></i><i></i><span>Letter to Nora</span></div>
+            <div class="page"><h4>Dear Nora,</h4><p>The boat came in just before the rain. We carried everything up the hill, the lamps last, and by the time the kettle was on the whole bay had gone the colour of slate.</p><p>You asked what I do all day. I write a page, I walk to the pier, I write the page again. In the evening somebody always plays something, and nobody minds if it is the same song.</p></div>
+          </div>
+
+          <div class="app finder" data-desk="files" style="--aw:760;--ah:420">
+            <div class="app-bar"><i></i><i></i><i></i><span>Weekend</span></div>
+            <div class="folder">
+              <ul><li class="up">Favourites</li><li>Desktop</li><li>Documents</li><li>Downloads</li><li class="on">Weekend</li></ul>
+              <div class="icons"><figure><img src="media/files/ticket.jpg" alt=""><span>Ticket.jpg</span></figure><figure><b class="sheet"></b><span>Weekend plan.pdf</span></figure><figure><img src="media/dunes.webp" alt=""><span>Dunes.png</span></figure></div>
+            </div>
+          </div>
+
+          <div class="app dark call" data-desk="calls" style="--aw:900;--ah:480">
+            <div class="app-bar"><i></i><i></i><i></i><span>Launch — 3 people</span></div>
+            <div class="tiles"><div style="--a:#f0a35e;--b:#4c3a5e"><b>NK</b><span>Nora</span></div><div style="--a:#6fb0a2;--b:#24404f"><b>SO</b><span>Sam</span></div></div>
+          </div>
+        </div>
+        <div class="lock" aria-hidden="true"><span>Thursday 24 December</span><b>9:41</b></div>
+
+        <button class="file" id="file" type="button" tabindex="-1" aria-hidden="true"><img src="media/files/balloon.jpg" width="184" height="123" alt="" draggable="false"><span>Balloon.jpg</span></button>
+
+        <div class="win" id="win" aria-hidden="true">
+          <div class="win-bar"><i></i><i></i><i></i></div>
+          <div class="win-text"><b>For the call</b>Thank Nora for the photos<br>Two dates for the launch<br>Ask who tests on Friday</div>
+        </div>
+
+        <div class="isle" id="isle">
+          <div class="isle-body">
+            <span class="camera" aria-hidden="true"></span>
+            <div class="scene" data-live="board">
+              <div class="board" style="--c:12">
+                <div class="board-cells" aria-hidden="true"></div>
+                <div class="fit" id="fit" style="--fw:2;--fh:1"><button class="fit-handle" type="button" aria-label="Resize the widget: drag, or use the arrow keys"></button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <nav class="dots" id="dots" aria-label="Parts of the tour"></nav>
+  </div>
+
+  <section class="chapter" id="hero" data-chapter="hero" data-wall="dawn" data-glow="#8a5442">
+    <div class="words">
+      <h1>Point at the notch.</h1>
+      <p>Live activities, AI agents, lyrics, a clever shelf and 60 widgets you shape yourself. All in the notch of your MacBook.</p>
+      <div class="controls">
+        <a class="pill" href="#get">Get NotchIsland</a>
+        <button class="pill quiet" id="watch" type="button"><svg viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M1 1.600v10.800c0 .8.900 1.200 1.500.8l8.400-5.400c.6-.4.600-1.200 0-1.600L2.500.8C1.900.4 1 .8 1 1.600z"/></svg>Watch the film</button>
+      </div>
+      <p class="fine">$5, once. For macOS&nbsp;27 on Apple silicon.</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="live" data-chapter="live" data-wall="slate" data-glow="#3e5370">
+    <div class="words">
+      <h2>Everything going on, in&nbsp;one&nbsp;place.</h2>
+      <p>Your next call, a recording, an AI at work: each gets a row, with its button right there.</p>
+      <div class="controls chips" role="group" aria-label="Show">
+        <button type="button" data-show="live">All at once</button>
+        <button type="button" data-show="meeting">Next call</button>
+        <button type="button" data-show="airpods">AirPods</button>
+        <button type="button" data-show="timerdone">Timer</button>
+        <button type="button" data-show="lockcard">Lock Screen</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="agents" data-chapter="agents" data-wall="night" data-glow="#43398f">
+    <div class="words">
+      <h2>Your AI asks. You&nbsp;answer up&nbsp;here.</h2>
+      <p>Claude Code or Codex needs your OK? Read it, press Allow and stay in what you were doing.</p>
+      <div class="controls chips" role="group" aria-label="Show">
+        <button type="button" data-show="agentask">It asks</button>
+        <button type="button" data-show="agentedit">See the change</button>
+        <button type="button" data-show="agentdone">It’s done</button>
+        <button type="button" data-show="agentsall">All of them</button>
+      </div>
+      <p class="fine">Follows Antigravity, Vibe and T3 Code too, even on another computer.</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="lyrics" data-chapter="lyrics" data-wall="rose" data-glow="#8f2546">
+    <div class="words">
+      <h2>Sing along while you&nbsp;work.</h2>
+      <p>The line being sung lights up right under the notch, in time with the song.</p>
+      <div class="controls chips" role="group" aria-label="Show">
+        <button type="button" data-show="lyrics">Under the notch</button>
+        <button type="button" data-show="player">In the player</button>
+        <button type="button" data-show="set-music">The whole song</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="files" data-chapter="files" data-wall="sea" data-glow="#17606a">
+    <div class="words">
+      <h2>A shelf with a few&nbsp;tricks.</h2>
+      <p>Drop files on the notch. Lift someone out of a photo, copy the words off a ticket, join PDFs or AirDrop the lot.</p>
+      <div class="controls chips" role="group" aria-label="Try the Shelf">
+        <button type="button" id="drop">Drop it in</button>
+        <button type="button" data-trick="shelfpreview">Lift the balloon</button>
+        <button type="button" data-trick="shelfticket">Copy the words</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="calls" data-chapter="calls" data-wall="sand" data-glow="#7d4c22">
+    <div class="words">
+      <h2>Read your notes. Keep&nbsp;eye&nbsp;contact.</h2>
+      <p>Drag any window to the notch and it hangs right under the camera, so on a call you look at people while you read.</p>
+      <div class="controls"><button class="pill" id="hang" type="button">Hang it up</button></div>
+    </div>
+  </section>
+
+  <section class="chapter" id="power" data-chapter="power" data-wall="leaf" data-glow="#2c6248">
+    <div class="words">
+      <h2>Know what your Mac is up&nbsp;to.</h2>
+      <p>Which app eats the battery, how hot the chip is, how fast the fans spin. And turn them up yourself.</p>
+      <div class="controls chips" role="group" aria-label="Show">
+        <button type="button" data-show="battery">Battery by app</button>
+        <button type="button" data-show="fans">Fans and heat</button>
+        <button type="button" data-show="set-power">All of it</button>
+      </div>
+      <p class="fine">Setting the fans is for MacBook Pro.</p>
+    </div>
+  </section>
+
+  <section class="chapter" id="widgets" data-chapter="widgets" data-wall="sky" data-glow="#234fae">
+    <div class="words">
+      <h2>60 widgets. Any&nbsp;size.</h2>
+      <p>Pull the white dot. It doesn’t just stretch, it rearranges itself for the room it has.</p>
+      <div class="controls chips" id="kinds" role="group" aria-label="Widget to resize">
+        <button type="button" data-kind="fanControl" aria-pressed="true">Fans</button>
+        <button type="button" data-kind="appUsage" aria-pressed="false">Apps</button>
+        <button type="button" data-kind="battery" aria-pressed="false">Battery</button>
+        <button type="button" data-kind="timer" aria-pressed="false">Timer</button>
+        <button type="button" data-kind="monthCalendar" aria-pressed="false">Calendar</button>
+        <button type="button" data-kind="systemStats" aria-pressed="false">Mac</button>
+      </div>
+      <span class="unseen" id="fit-size" role="status"></span>
+    </div>
+  </section>
+</div>
+
+<!-- The widgets drift by: pictures only, each is described on the page of every feature. -->
+<div class="drift" aria-hidden="true">
+  <div class="lane" style="--t:80s"><img src="media/widgets/analogClock-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/appUsage-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/upNext-5x3.webp" style="--n:5" loading="lazy" alt=""><img src="media/widgets/fanControl-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/lyrics-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/batteryUsage-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/timer-6x3.webp" style="--n:6" loading="lazy" alt=""><img src="media/widgets/diskSpace-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/clipboard-6x3.webp" style="--n:6" loading="lazy" alt=""><img src="media/widgets/analogClock-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/appUsage-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/upNext-5x3.webp" style="--n:5" loading="lazy" alt=""><img src="media/widgets/fanControl-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/lyrics-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/batteryUsage-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/timer-6x3.webp" style="--n:6" loading="lazy" alt=""><img src="media/widgets/diskSpace-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/clipboard-6x3.webp" style="--n:6" loading="lazy" alt=""></div>
+  <div class="lane back" style="--t:95s"><img src="media/widgets/systemStats-6x3.webp" style="--n:6" loading="lazy" alt=""><img src="media/widgets/shelf-5x3.webp" style="--n:5" loading="lazy" alt=""><img src="media/widgets/worldClock-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/monthCalendar-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/batteryChart-5x3.webp" style="--n:5" loading="lazy" alt=""><img src="media/widgets/memory-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/chipTemperature-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/battery-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/dateTime-6x3.webp" style="--n:6" loading="lazy" alt=""><img src="media/widgets/systemStats-6x3.webp" style="--n:6" loading="lazy" alt=""><img src="media/widgets/shelf-5x3.webp" style="--n:5" loading="lazy" alt=""><img src="media/widgets/worldClock-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/monthCalendar-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/batteryChart-5x3.webp" style="--n:5" loading="lazy" alt=""><img src="media/widgets/memory-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/chipTemperature-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/battery-4x3.webp" style="--n:4" loading="lazy" alt=""><img src="media/widgets/dateTime-6x3.webp" style="--n:6" loading="lazy" alt=""></div>
+</div>
+
+<section class="part" id="yours">
+  <header><h2>Nothing here is&nbsp;fixed.</h2><p>Open a widget, then move, size, colour or remove its parts one by one. This is one and the same player.</p></header>
+  <ul class="six">
+    <li><img src="media/looks/plain.webp" width="984" height="408" loading="lazy" alt="The player as it comes: cover on the left, title in the cover’s colour, three round buttons"></li>
+    <li><img src="media/looks/poster.webp" width="984" height="408" loading="lazy" alt="The player with the cover across it and the title in a serif"></li>
+    <li><img src="media/looks/sunny.webp" width="984" height="408" loading="lazy" alt="The player on yellow with dark buttons"></li>
+    <li><img src="media/looks/mono.webp" width="984" height="408" loading="lazy" alt="The player with green typewriter letters and square buttons"></li>
+    <li><img src="media/looks/glass.webp" width="984" height="408" loading="lazy" alt="The player on rose glass with white buttons"></li>
+    <li><img src="media/looks/bare.webp" width="984" height="408" loading="lazy" alt="The player as a title and three buttons, nothing else"></li>
+  </ul>
+
+  <div class="duo">
+    <figure class="card tall">
+      <div class="in"><img src="media/customize.webp" width="2112" height="1584" loading="lazy" alt="The editor: the player on a grid, its play button picked, with its size, shape, corners and colour beside it"></div>
+      <figcaption><h3>Take a widget apart</h3><p>Click a button or a line of text, then drag it, or give it another shape, font or colour.</p></figcaption>
+    </figure>
+    <figure class="card tall" id="looks">
+      <div class="in photo"><img src="media/looks/systemLight-smoked-standard.webp" width="720" height="405" loading="lazy" alt="The open island in clear glass over a light desktop"></div>
+      <figcaption><h3>Glass, fade or black</h3>
+        <div class="picks">
+          <div class="chips" role="group" aria-label="Look"><button type="button" data-look="smoked" aria-pressed="true">Clear</button><button type="button" data-look="fade" aria-pressed="false">Fade</button><button type="button" data-look="black" aria-pressed="false">Black</button></div>
+          <div class="chips" role="group" aria-label="Size"><button type="button" data-size="extraSmall" aria-pressed="false">Small</button><button type="button" data-size="standard" aria-pressed="true">Medium</button><button type="button" data-size="large" aria-pressed="false">Large</button></div>
+          <button class="swap" type="button" data-desk-tone aria-pressed="false">Dark desktop</button>
+        </div>
+      </figcaption>
+    </figure>
+  </div>
+
+  <figure class="card wide" id="setups">
+    <div class="in shot" style="background-image:url(media/desktops/rose.webp)"><img src="media/stage/set-music.webp" width="1956" height="708" loading="lazy" style="--w:604" alt="An island for music: the player, the words of the song, volume and the speaker"></div>
+    <figcaption><div><h3>One app, four different islands</h3><p>Pick the widgets, the pages and up to 18 by 6 places for them.</p></div>
+      <div class="chips" role="group" aria-label="Island"><button type="button" data-set="music" aria-pressed="true">For music</button><button type="button" data-set="day" aria-pressed="false">For the day</button><button type="button" data-set="power" aria-pressed="false">For the Mac</button><button type="button" data-set="wide" aria-pressed="false">For everything</button></div>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="part" id="storage">
+  <header><h2>Where did all the space&nbsp;go?</h2><p>It sorts what fills your Mac into what’s safe to delete, what to think about and what to leave alone. You press the button.</p>
+    <div class="controls chips" role="group" aria-label="Show"><button type="button" data-storage="storage" aria-pressed="true">The whole disk</button><button type="button" data-storage="storage-safe" aria-pressed="false">Safe to delete</button></div></header>
+  <div class="slab"><img src="media/storage.webp" width="2048" height="1248" loading="lazy" alt="The Storage page: 83.5 GB safe to delete, 46.7 GB you would notice, 44.3 GB to leave alone and 234.9 GB of your files, with a bar for each kind"></div>
+  <p class="fine">The app’s own page, with sample numbers. What it clears goes to the Trash first.</p>
+</section>
+
+<section class="part" id="more">
+  <header><h2>And the everyday things,&nbsp;too.</h2></header>
+  <ul class="tiles8">
+    <li><div class="shot" style="background-image:url(media/desktops/dawn.webp)"><img style="--iw:112" src="media/stage/volume.webp" width="1712" height="336" loading="lazy" alt="The volume slider in the notch at 60 percent"></div><h3>Volume and brightness</h3><p>A slim slider in place of macOS’s card.</p></li>
+    <li><div class="shot" style="background-image:url(media/desktops/slate.webp)"><img style="--iw:92" src="media/stage/noise.webp" width="1216" height="396" loading="lazy" alt="AirPods Pro, Transparency, 80 percent"></div><h3>Headphones</h3><p>Battery and noise mode as they connect.</p></li>
+    <li><div class="shot" style="background-image:url(media/desktops/leaf.webp)"><img style="--iw:112" src="media/stage/power.webp" width="1712" height="336" loading="lazy" alt="Charging, 1 hour 12 minutes until full"></div><h3>Charging</h3><p>How long until it’s full.</p></li>
+    <li><div class="shot" style="background-image:url(media/desktops/sea.webp)"><img style="--iw:104" src="media/stage/recording.webp" width="1344" height="144" loading="lazy" alt="A recording running for 1 minute 23 seconds, with a red dot"></div><h3>Screen recording</h3><p>Start it, watch the time, stop it.</p></li>
+    <li><div class="shot" style="background-image:url(media/desktops/sky.webp)"><img class="left" style="--iw:150" src="media/stage/clipboard.webp" width="1956" height="816" loading="lazy" alt="The last things copied: a message, a link, a colour and an address"></div><h3>Clipboard</h3><p>The last 50 things you copied.</p></li>
+    <li><div class="shot" style="background-image:url(media/desktops/sand.webp)"><img class="left" style="--iw:150" src="media/stage/timerpage.webp" width="1956" height="564" loading="lazy" alt="A timer set to five minutes on a ruler"></div><h3>Timer</h3><p>Set it with one scroll.</p></li>
+    <li><div class="shot" style="background-image:url(media/desktops/night.webp)"><img class="left" style="--iw:150" src="media/stage/search.webp" width="1956" height="846" loading="lazy" alt="Search finds Safari after three letters"></div><h3>Search and Siri</h3><p>Apps, files, sums and answers, on ⌘&nbsp;space.</p></li>
+    <li><div class="shot monitor"><div style="background-image:url(media/desktops/rose.webp)"><img style="--iw:66" src="media/stage/home.webp" width="1956" height="564" loading="lazy" alt="The island open at the top of a monitor without a notch"></div></div><h3>Any screen</h3><p>No notch? It brings its own.</p></li>
+  </ul>
+  <a class="pill quiet" href="features.html">See every feature</a>
+</section>
+
+<section class="part" id="compare">
+  <header><h2>Next to the other notch&nbsp;apps.</h2><p>Many of them are good at music, files and volume. The difference is in everything else.</p>
+    <p class="with"><label for="with">Compare with</label><select id="with"><option>NotchNook Pro</option><option>Alcove</option><option>DynamicLake Pro</option><option>Boring Notch</option><option>Atoll</option><option>Dynamic Notch</option><option>Notchy</option></select></p></header>
+  <div class="scroll" tabindex="0" role="region" aria-label="Comparison table">
+    <table class="versus">
+      <thead><tr><td></td><th scope="col" class="us"><img src="media/icon-64.png" width="28" height="28" alt="">NotchIsland</th><th scope="col">NotchNook Pro</th><th scope="col">Alcove</th><th scope="col">DynamicLake Pro</th><th scope="col">Boring Notch</th><th scope="col">Atoll</th><th scope="col">Dynamic Notch</th><th scope="col">Notchy</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Any widget, any size</th><td class="us">60 kinds</td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td>On the desktop</td></tr>
+        <tr><th scope="row">Restyle a widget part by part</th><td class="us"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td></tr>
+        <tr><th scope="row">What fills your disk, and what’s safe to delete</th><td class="us"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td></tr>
+        <tr><th scope="row">Battery use by app, day by day</th><td class="us"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td></tr>
+        <tr><th scope="row">Setting the fans</th><td class="us">MacBook Pro</td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td></tr>
+        <tr><th scope="row">Any app’s window under the camera</th><td class="us"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td>Your script only</td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td>Your script only</td></tr>
+        <tr><th scope="row">AI agents at the notch</th><td class="us">5</td><td>2</td><td class="no"><span class="unseen">Not listed</span></td><td>As a plug-in</td><td class="no"><span class="unseen">Not listed</span></td><td>Usage only</td><td class="no"><span class="unseen">Not listed</span></td><td>2, usage of 4</td></tr>
+        <tr><th scope="row">Lift the subject, copy the words of a picture</th><td class="us"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td></tr>
+        <tr><th scope="row">Lyrics in time with the song</th><td class="us"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td class="no"><span class="unseen">Not listed</span></td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td>In beta</td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td></tr>
+        <tr><th scope="row">Its own energy use, measured and published</th><td class="us"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td class="no"><span class="unseen">Not listed</span></td><td>Processor</td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td class="no"><span class="unseen">Not listed</span></td><td>Processor, memory</td><td>Processor</td></tr>
+      </tbody>
+      <tbody>
+        <tr class="group"><th scope="rowgroup" colspan="9">Where others are ahead</th></tr>
+        <tr><th scope="row">Converting files</th><td class="us">No</td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td class="no"><span class="unseen">Not listed</span></td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td class="no"><span class="unseen">Not listed</span></td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.500 10.500 3.700 3.700 7.300-8"/></svg><span class="unseen">Yes</span></td><td>Pictures, sound</td></tr>
+        <tr><th scope="row">Runs on macOS</th><td class="us">27</td><td>14.6</td><td>15</td><td>14</td><td>14</td><td>14.6</td><td>14.6</td><td>13</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="fine">From each app’s own pages, read on 26 and 27 December 2026. A dash means the page doesn’t list it; the app may still have it. <a href="details.html#compare">Prices, sources and the rest</a></p>
+</section>
+
+<section class="part" id="care">
+  <header><h2>Light on your Mac. Never&nbsp;finished.</h2></header>
+  <ul class="three">
+    <li><b>&lt;&nbsp;0.1&nbsp;%</b><p>of a MacBook Air’s battery for the app in ten hours without music. We publish what we measure. <a href="details.html#energy">See how</a></p></li>
+    <li><b>54</b><p>updates in the first three months. New ones appear at the notch and install with one click.</p></li>
+    <li><b>1 click</b><p>from Settings to the person who makes it, for a bug or a wish. You can add pictures.</p></li>
+  </ul>
+</section>
+
+<section class="get" id="get">
+  <img src="media/icon-256.png" width="128" height="128" alt="" loading="lazy">
+  <h2>$5, once.</h2>
+  <p>The whole app, or €5. No subscription and no account.</p>
+  <a class="pill" data-buy href="#get">Get NotchIsland</a>
+  <p class="fine"><span id="not-yet" role="status">Not on sale yet, the shop opens soon.</span> Needs macOS&nbsp;27 and Apple silicon.</p>
+  <button class="pill quiet" id="send" type="button" hidden>Send this page to your Mac</button>
+</section>
+
+<section class="asks" id="questions">
+  <h2>Good to know.</h2>
+  <div>
+    <details class="ask"><summary>Will it run on my Mac?</summary><p>It needs macOS 27 and Apple silicon. A notch isn’t needed: on a monitor or an older MacBook Air it comes out of the top of the screen.</p></details>
+    <details class="ask"><summary>Will it drain the battery?</summary><p>Closed, with no music on, it used less than 0.1&nbsp;% of a MacBook Air’s battery in ten hours. We measured version 0.8.6 in October 2026. <a href="details.html#energy">See how</a></p></details>
+    <details class="ask"><summary>Does it replace Spotlight and the volume card?</summary><p>Only if you let it. Each is a switch in Settings, and turning it off brings back the one from macOS.</p></details>
+    <details class="ask"><summary>Why does macOS ask before it opens?</summary><p>NotchIsland isn’t notarized by Apple yet, so you allow it once in System Settings ▸ Privacy &amp; Security. Updates don’t ask again. <a href="details.html#install">See the steps</a></p></details>
+    <details class="ask"><summary>What does it send?</summary><p>How the app runs, once an hour, and a report after a crash, which can include what you typed into search and the names of files on the Shelf. It’s on until you turn it off, with one switch in Settings ▸ About. Your clipboard and passwords are never sent. <a href="details.html#privacy">Exactly what, and when</a></p></details>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <ul>
+    <li><a href="features.html">Every feature</a></li>
+    <li><a href="#compare">Compare</a></li>
+    <li><a href="details.html#privacy">Privacy</a></li>
+    <li><a href="details.html#install">Install</a></li>
+    <li><a href="https://github.com/vdavid0814/notch-island-public/issues">Report a problem</a></li>
+  </ul>
+  <p>© 2026 David Varga. Mac, MacBook, AirPods, AirDrop, Siri and Spotlight are trademarks of Apple Inc., which has no part in this app. Claude Code, Codex, Zoom and the other names belong to their owners. The pictures of the island come from the app itself, with made-up content.</p>
+</footer>
+
+<dialog class="film" id="film" aria-label="The film">
+  <button type="button" aria-label="Close the film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+  <video controls playsinline muted preload="none"></video>
+</dialog>
+
+<script src="js/home.js"></script>
+</body>
+</html>

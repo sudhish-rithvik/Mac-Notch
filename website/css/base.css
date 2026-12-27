@@ -1,0 +1,79 @@
+/* What every page shares: black, white letters, one kind of button. The colour is in the Mac's screen. */
+@font-face { font-family: "Inter Fallback"; src: url("../fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root { --ink: #f5f5f7; --soft: #a1a1a8; --line: #ffffff1f; --edge: clamp(20px, 5vw, 80px); --ease: cubic-bezier(.32, .72, 0, 1); color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: #000; }
+body {
+  margin: 0; background: #000; color: var(--ink);
+  font: 400 clamp(1.0625rem, 1.35vw, 1.3125rem)/1.42 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Fallback", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.012em; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-x: clip;
+}
+img, video, svg { display: block; }
+h1, h2, h3, p, ul, dl, dd, figure { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; }
+button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 10px; }
+h1, h2 { font-weight: 600; letter-spacing: -.035em; line-height: 1.04; text-wrap: balance; }
+h2 { font-size: clamp(2.25rem, 5vw, 4.5rem); }
+h3 { font-size: 1.3125rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+p { text-wrap: pretty; }
+kbd { display: inline-block; font: inherit; font-size: .86em; line-height: 1; padding: .3em .55em; margin: 0 .05em; border-radius: .42em; color: var(--ink); background: linear-gradient(#3a3a40, #2a2a2f); box-shadow: inset 0 1px 0 #ffffff2e, 0 1px 2px #000; }
+[hidden] { display: none !important; }
+.unseen { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.skip { position: fixed; z-index: 60; top: 8px; left: 8px; padding: 10px 16px; border-radius: 12px; background: #fff; color: #000; translate: 0 -80px; }
+.skip:focus { translate: 0; }
+.fine { font-size: .875rem; color: var(--soft); letter-spacing: 0; }
+
+.menu { position: fixed; z-index: 40; inset: 0 0 auto; height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-inline: var(--edge); font-size: .9375rem; background: #000000c9; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+.menu a { text-decoration: none; }
+.menu .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; min-height: 44px; }
+.menu nav { display: flex; gap: clamp(18px, 2.4vw, 34px); }
+.menu nav a { color: #d2d2d8; padding-block: 12px; transition: color .2s; }
+.menu nav a:hover, .menu nav a[aria-current] { color: #fff; }
+
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 0 26px; border-radius: 99px; background: var(--ink); color: #000; font-size: 1.0625rem; font-weight: 550; letter-spacing: -.012em; text-decoration: none; transition: background .25s, scale .25s var(--ease); }
+.pill:hover { background: #fff; scale: 1.02; }
+.pill:active { scale: .97; }
+.pill.quiet { background: #ffffff1c; color: var(--ink); }
+.pill.quiet:hover { background: #ffffff2e; }
+.pill svg { width: 11px; height: 13px; }
+
+.ask { border-top: 1px solid var(--line); }
+.ask:last-of-type { border-bottom: 1px solid var(--line); }
+.ask summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 72px; padding: 18px 0; font-size: clamp(1.1875rem, 1.7vw, 1.5rem); font-weight: 550; letter-spacing: -.02em; line-height: 1.2; }
+.ask summary::-webkit-details-marker { display: none; }
+.ask summary::after { content: ""; flex: none; width: 10px; height: 10px; border: solid var(--soft); border-width: 0 2px 2px 0; rotate: 45deg; translate: -3px -3px; transition: rotate .35s var(--ease), translate .35s var(--ease); }
+.ask[open] summary::after { rotate: 225deg; translate: -3px 3px; }
+.ask p { max-width: 44rem; padding-bottom: 26px; color: var(--soft); font-size: 1.0625rem; line-height: 1.5; }
+.ask a { color: var(--ink); text-underline-offset: .2em; }
+
+/* A piece of a desktop with the island at its top */
+.shot { position: relative; container-type: inline-size; aspect-ratio: 16 / 9; border-radius: clamp(18px, 2vw, 28px); overflow: hidden; background: #111 50% 30% / cover; box-shadow: inset 0 0 0 1px #ffffff14; }
+.shot img { position: absolute; top: 0; left: 50%; translate: -50% 0; width: calc(var(--iw) * 1cqw); max-width: none; height: auto; object-fit: initial; }
+.shot img.left { left: 0; translate: -3cqw 0; }
+
+/* One widget, six ways */
+.six { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.600vw, 24px); }
+.six img { width: 100%; height: auto; }
+/* On the page's black a widget lies as it does on the island. */
+.six li { border-radius: clamp(14px, 1.700vw, 26px); background: #0b0b0d; padding: clamp(10px, 1.400vw, 22px); transition: background .4s; }
+.six li:hover { background: #151518; }
+
+
+.foot { padding: 44px var(--edge) calc(56px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); font-size: .875rem; line-height: 1.55; color: var(--soft); }
+.foot ul { display: flex; flex-wrap: wrap; gap: 0 28px; margin-bottom: 18px; color: var(--ink); }
+.foot a { text-decoration: none; display: inline-block; padding-block: 11px; }
+.foot a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.foot p { max-width: 58rem; }
+
+@media (max-width: 760px) {
+  .menu nav a:not(:first-child) { display: none; }
+  .read .menu nav a:not(:first-child) { display: inline; }
+  .read .menu nav a:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
