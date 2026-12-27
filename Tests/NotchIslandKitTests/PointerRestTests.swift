@@ -24,7 +24,7 @@ import Testing
     @Test func aPointerInUseHoldsAtOnce() {
         let rest = PointerRest()
         rest.sinceMove = { 0.2 }
-        rest.shows(.meeting)
+        rest.shows(.displays(2))
         #expect(!rest.isResting)
         rest.shows(nil)
         #expect(!rest.isResting)

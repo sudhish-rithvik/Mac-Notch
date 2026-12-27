@@ -1,14 +1,13 @@
 import AppKit
 
 /// The first launch on a Mac: what the features that are on need is asked for then, one question of macOS's after the other, so nobody has to
-/// look for a switch in Settings. Each is asked once, ever; one refused is left alone (About ▸ Permissions says what it would turn on).
+/// look for a switch in Settings. Each is asked once, ever; one refused is left alone.
 ///
 /// A Mac that had NotchIsland before is asked nothing: `start` takes the round for had there.
 final class PermissionRound {
-    /// The order. The sound first: music that already plays asks for it by itself at that moment, and the two are one question then. The two
-    /// that are switched on in System Settings last, Input Monitoring before Accessibility: macOS may want the app opened again for it, and the
-    /// key taps, which would ask for it on their own, start only with Accessibility.
-    nonisolated static let order: [PermissionKind] = [.systemAudio, .calendars, .inputMonitoring, .accessibility]
+    /// The order. The sound first: music that already plays asks for it by itself at that moment, and the two are one question then. The one
+    /// that is switched on in System Settings last: macOS may want the app opened again for it.
+    nonisolated static let order: [PermissionKind] = [.systemAudio, .accessibility]
     /// What is still to be asked. Absent: never looked at.
     nonisolated static let key = "ni2.permissions.toAsk"
 
@@ -22,7 +21,7 @@ final class PermissionRound {
         var ask: (PermissionKind) -> Void = { _ in }
         /// A question of macOS's or System Settings is on screen: someone is at it.
         var isAttended: () -> Bool = { PermissionRound.isAtIt }
-        /// An app is in full screen: the two given in System Settings wait for its end, for it would take the user out of a film.
+        /// An app is in full screen: the one given in System Settings waits for its end, for it would take the user out of a film.
         var isFullScreen: () -> Bool = { false }
         /// macOS has a question for it at all: since 27.3 none for Accessibility, whose list is opened at once.
         var hasQuestion: (PermissionKind) -> Bool = { $0 != .accessibility || !PermissionKind.isAccessibilityByHand }
@@ -36,7 +35,7 @@ final class PermissionRound {
     nonisolated static let isTried = ProcessInfo.processInfo.environment["NI_FIRST_LAUNCH"] == "1"
 
     var hooks = Hooks()
-    /// It asks now: nothing else asks for a permission by itself meanwhile.
+    /// It asks now.
     private(set) var isRunning = false
     private let defaults: UserDefaults
     private var task: Task<Void, Never>?
@@ -92,7 +91,7 @@ final class PermissionRound {
     }
 
     /// Given by a switch in System Settings, not by a button in macOS's question.
-    nonisolated static func isSwitch(_ kind: PermissionKind) -> Bool { kind == .inputMonitoring || kind == .accessibility }
+    nonisolated static func isSwitch(_ kind: PermissionKind) -> Bool { kind == .accessibility }
 
     private func ask(_ kind: PermissionKind) async {
         let status = hooks.status(kind)
@@ -109,8 +108,8 @@ final class PermissionRound {
         hooks.answered(kind)
     }
 
-    /// Waits for the answer. Allow and Don't Allow are told apart by macOS for the sound and the calendars; the other two are only ever "not
-    /// allowed" until the switch is on, so nobody being at it any more counts as no.
+    /// Waits for the answer. Allow and Don't Allow are told apart by macOS for the sound; Accessibility is only ever "not
+    /// allowed" until its switch is on, so nobody being at it any more counts as no.
     private func answer(to kind: PermissionKind) async -> Bool {
         let isSwitch = Self.isSwitch(kind)
         var wasSeen = false, away = 0
@@ -141,7 +140,7 @@ final class PermissionRound {
 
     /// The programs that show macOS's permission questions, and where two of them are answered. System Settings only with its window in sight:
     /// it goes on running long after it was closed or left.
-    private static let askers = ["com.apple.accessibility.universalAccessAuthWarn", "com.apple.UserNotificationCenter", PermissionsSection.systemSettingsID]
+    private static let askers = ["com.apple.accessibility.universalAccessAuthWarn", "com.apple.UserNotificationCenter", "com.apple.systempreferences"]
 
     private static var isAtIt: Bool {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []

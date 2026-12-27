@@ -96,7 +96,10 @@ import Testing
                                                     screen: screen, band: 29, excluding: 1).isEmpty)
     }
 
-    @Test func hiddenIslandShowsNothingByItselfButAnswersKeysAndStillOpens() {
+}
+
+@Suite struct FullscreenHidingTests {
+    @Test func hiddenIslandShowsNothingByItselfAndStillOpens() {
         var inputs = IslandInputs()
         inputs.banner = .timerFinished
         inputs.nowPlayingActive = true
@@ -105,42 +108,20 @@ import Testing
         #expect(IslandResolver.resolve(inputs) == .idle)
         inputs.banner = .power(.connected)
         #expect(IslandResolver.resolve(inputs) == .idle)
-        // A key press's level, and the Siri glow, answer the user even over a full-screen video.
-        inputs.banner = .level(.volume)
-        #expect(IslandResolver.resolve(inputs) == .banner(.level(.volume)))
         inputs.wantsExpanded = true
         #expect(IslandResolver.resolve(inputs) == .expanded(.home))
-        // The assistant outranks everything, the open panel and hiding included.
-        inputs.wantsAssistant = true
-        #expect(IslandResolver.resolve(inputs) == .assistant(.field))
-        inputs.assistantRoom = .list
-        #expect(IslandResolver.resolve(inputs) == .assistant(.list))
     }
 
-    @Test func hidingKeepsTheKeys() {
-        func state(fullscreen: Bool, pref: Bool = true) -> FeatureState {
-            FeatureState(showNowPlaying: true, showLevelHUD: true, replaceSystemHUD: true, accessibilityTrusted: true,
-                         shelfEnabled: true, suspended: false, hideInFullscreen: pref, fullscreenActive: fullscreen)
+    @Test func hiddenOnlyOverAFullscreenAppAndWhenAskedTo() {
+        func state(hides: Bool, active: Bool) -> FeatureState {
+            FeatureState(showNowPlaying: true, accessibilityTrusted: true, shelfEnabled: true, suspended: false,
+                         hideInFullscreen: hides, fullscreenActive: active, fullscreenPresent: active)
         }
-        #expect(state(fullscreen: true).hidden && state(fullscreen: true).interception)
-        #expect(FeatureState.actions(from: state(fullscreen: false), to: state(fullscreen: true)) == [.setHidden(true)])
-        #expect(!state(fullscreen: true, pref: false).hidden)
-        // The monitor keeps running without the preference: the menu-bar guard needs it.
-        #expect(FeatureState.actions(from: state(fullscreen: false), to: state(fullscreen: false, pref: false)).isEmpty)
+        #expect(state(hides: true, active: true).hidden)
+        #expect(!state(hides: false, active: true).hidden && !state(hides: true, active: false).hidden)
+        #expect(FeatureState.actions(from: nil, to: state(hides: false, active: true)).contains(.setFullscreenPresent(true)))
     }
 
-    @Test func menuBarGuardFeature() {
-        let present = FeatureState(showNowPlaying: true, showLevelHUD: true, replaceSystemHUD: true,
-                                   accessibilityTrusted: true, shelfEnabled: true, suspended: false,
-                                   hideInFullscreen: false, fullscreenActive: false, fullscreenPresent: true)
-        #expect(present.fullscreenPresent && !present.hidden && present.interception)
-        #expect(FeatureState.actions(from: nil, to: present).contains(.setFullscreenPresent(true)))
-    }
-
-    @Test func siriRoute() {
-        #expect(AppCommand.parse(URL(string: "notchisland://siri")!) == .assistant)
-        #expect(AppCommand.parse(URL(string: "notchisland://assistant")!) == .assistant)
-    }
 }
 
 @Suite struct BandCoverPolicyTests {
@@ -225,27 +206,5 @@ import Testing
         #expect(!decide(600, 820, &state, at: 2).covered)        // and stays usable while in the band
         #expect(!decide(600, 500, &state, at: 3).covered)        // until the pointer leaves it
         #expect(decide(640, 700, &state, at: 4).covered)         // then the notch is guarded again
-    }
-}
-
-@Suite struct MediaKeyPressTrackerTests {
-    let policy = MediaKeyPolicy(volume: true, mute: true, brightness: true)
-
-    func event(_ key: MediaKey, down: Bool, repeating: Bool = false) -> MediaKeyEvent {
-        MediaKeyEvent(key: key, isDown: down, isRepeat: repeating, isFine: false)
-    }
-
-    @Test func aPressEndsWhereItBegan() {
-        var tracker = MediaKeyPressTracker()
-        // Taken press: down handled, up swallowed.
-        #expect(tracker.action(for: event(.volumeUp, down: true), policy: policy) == .handle)
-        #expect(tracker.action(for: event(.volumeUp, down: false), policy: policy) == .swallow)
-        // A press the system began before the tap: its repeats and its release stay the system's.
-        #expect(tracker.action(for: event(.brightnessUp, down: true, repeating: true), policy: policy) == .passThrough)
-        #expect(tracker.action(for: event(.brightnessUp, down: false), policy: policy) == .passThrough)
-        // A held mute key is still swallowed on repeat.
-        #expect(tracker.action(for: event(.mute, down: true), policy: policy) == .handle)
-        #expect(tracker.action(for: event(.mute, down: true, repeating: true), policy: policy) == .swallow)
-        #expect(tracker.action(for: event(.mute, down: false), policy: policy) == .swallow)
     }
 }

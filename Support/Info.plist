@@ -56,21 +56,15 @@
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Mac-Notch reads what Music and Spotify are playing so it can show it in the island, and sends them play, pause and skip commands. From Spotlight it asks Finder to empty the Trash and macOS to show its Restart, Shut Down and Log Out dialogs. It asks Finder to move or delete a screen recording from its thumbnail's menu.</string>
+	<string>Mac-Notch reads what Music and Spotify are playing so it can show it in the island, and sends them play, pause and skip commands. It asks Finder to move or delete a screen recording from its thumbnail's menu.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>The equalizer beside the notch follows the music that is playing: bass on the left, treble on the right. The sound is only measured, never recorded or kept.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>The Controls widget shows whether Bluetooth is on and switches it, like Control Center.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>The Camera widget shows you the camera's picture in the island, only while you have it on and the island is open. The picture is never recorded or kept.</string>
-	<key>NSContactsUsageDescription</key>
-	<string>Spotlight's People &amp; Calendar finds your contacts by name so you can call, message or email them. They are read on this Mac only and never leave it.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Mac-Notch saves screen recordings to the Desktop, as macOS does, and moves or deletes them from their thumbnail's menu.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Mac-Notch moves a screen recording to Documents when you choose Save to Documents in its thumbnail's menu.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Mac-Notch finds files in Downloads by name for its search, so you can open them from the island.</string>
+	<string>Mac-Notch opens the files from Downloads that you put on its shelf.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
@@ -79,8 +73,6 @@
 	<string>Mac-Notch listens to T3 Code on another computer of yours that you connected, to show at the notch what its agents do. Nothing else on your network is looked at.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Voice to Text types what you say where your cursor is, only from your press of its button until you stop it. The sound is turned into text on this Mac and is never recorded or kept.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>When Siri finds photos for you in Spotlight, Mac-Notch shows them in the island. They are read on this Mac only and never leave it.</string>
 	<key>NSPrefersDisplaySafeAreaCompatibilityMode</key>
 	<false/>
 	<key>NSSupportsAutomaticTermination</key>

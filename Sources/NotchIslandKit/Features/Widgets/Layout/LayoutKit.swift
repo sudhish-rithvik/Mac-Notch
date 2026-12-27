@@ -33,25 +33,6 @@ nonisolated enum LayoutKit {
     static func points(_ room: CGFloat, _ ratio: CGFloat, _ range: ClosedRange<CGFloat>) -> CGFloat {
         (min(max(room * ratio, range.lowerBound), range.upperBound) * 2).rounded() / 2
     }
-
-    // MARK: The scale of type, by the inside's height
-
-    /// Captions: 9.5 on one row to 13.
-    static func captionSize(_ height: CGFloat) -> CGFloat { points(height, 0.15, 9.5...13) }
-    /// The round buttons: as tall as one row's inside, up to 40.
-    static func buttonSize(_ height: CGFloat) -> CGFloat { min(max(height * 0.42, 28), 40).rounded() }
-
-    // MARK: Two texts over each other
-
-    /// A smaller text over (or under) a larger one, both in `rect`, the pair centred in its height:
-    /// the frames their letters stand in.
-    static func pair(first: CGFloat, second: CGFloat, in rect: CGRect, gap: CGFloat? = nil) -> (CGRect, CGRect) {
-        let firstBand = band(first), secondBand = band(second)
-        let between = gap ?? max(min(rect.height - firstBand - secondBand, max(first, second) * 0.5), 3)
-        let top = rect.minY + max(rect.height - firstBand - secondBand - between, 0) / 2
-        return (CGRect(x: rect.minX, y: top, width: rect.width, height: firstBand),
-                CGRect(x: rect.minX, y: top + firstBand + between, width: rect.width, height: secondBand))
-    }
 }
 
 nonisolated extension WidgetRoom {
@@ -85,14 +66,6 @@ nonisolated extension WidgetRoom {
         ConcentricGeometry.cornerInset(radius: radius(corner), part: height, padding: padding, closest: LayoutKit.closest)
     }
 
-    /// A round part `size` large in a corner.
-    func rect(_ size: CGSize, in corner: Corner) -> CGRect {
-        let inset = inset(corner, part: size.height)
-        let x = corner == .topLeading || corner == .bottomLeading ? inset : width - inset - size.width
-        let y = corner == .topLeading || corner == .topTrailing ? inset : height - inset - size.height
-        return CGRect(origin: CGPoint(x: x, y: y), size: size)
-    }
-
     /// How far letters in a corner stand from the inside's bottom (or top): further where the corner is
     /// rounder than a widget's own. Without a background there is no corner to keep off.
     func letterInset(_ corner: Corner) -> CGFloat {
@@ -111,81 +84,11 @@ nonisolated extension WidgetRoom {
         CGRect(x: rowInset, y: (height - rowSide) / 2, width: rowSide, height: rowSide)
     }
 
-    /// A ring as large as the inside, in its middle; `under`, less that much at the bottom.
-    func ring(under: CGFloat = 0) -> CGRect {
-        // One cell is a circle: its ring keeps the same gap all round.
-        let side = max(min(width, height - under), 1)
-        return CGRect(x: (width - side) / 2, y: (height - under - side) / 2, width: side, height: side)
-    }
-
-    /// A symbol and a caption at the top: their frames, the caption's size and where they end.
-    struct Header {
-        var symbol: CGRect?
-        var button = ButtonSlot()
-        var caption: CGRect?
-        var size: CGFloat
-        /// The lower of the two's bottoms; nil: neither is shown.
-        var bottom: CGFloat?
-    }
-
-    func header(symbol: Bool, caption: Bool) -> Header {
-        // By the shorter side: a narrow widget's caption is no larger as it gets taller, and still fits.
-        var header = Header(size: LayoutKit.captionSize(min(width, height)) + 0.5)
-        guard symbol || caption else { return header }
-        let band = LayoutKit.band(header.size)
-        var x = textMargin
-        let middle = textMargin + band / 2 + 1
-        if symbol {
-            let side = (header.size * 1.4).rounded()
-            let frame = CGRect(x: x - 1, y: middle - side / 2, width: side, height: side)
-            header.symbol = frame
-            header.button = ButtonSlot(symbolShare: 0.86, shapeSide: (side * 1.5).rounded())
-            x = frame.maxX + 5
-        }
-        if caption { header.caption = CGRect(x: x, y: middle - band / 2, width: max(width - textMargin - x, 1), height: band) }
-        header.bottom = middle + band / 2
-        return header
-    }
-
-    /// A caption, with its symbol before it, at the top and a value large in the bottom corner; the value
-    /// alone in the middle of the height, as every text alone is.
-    func captioned(symbol: ElementID? = nil, caption: ElementID?, value: ElementID, size: CGFloat, tone: TextSlot.Tone = .primary,
-                   widest: String? = nil) -> [WidgetSlot] {
-        let header = header(symbol: symbol != nil, caption: caption != nil)
-        var top = header.bottom.map { $0 + LayoutKit.sectionGap } ?? textMargin
-        let bottom = height - letterInset(.bottomLeading)
-        var slots: [WidgetSlot] = []
-        if let symbol, let frame = header.symbol { slots.append(.button(symbol, frame, header.button)) }
-        if let caption, var frame = header.caption {
-            var text = TextSlot.caption(header.size)
-            // Two cells wide, on a second line rather than small: a city's name beside its globe.
-            if width < 100 {
-                (text.lines, text.vertical) = (2, .top)
-                frame.size.height = LayoutKit.band(header.size, lines: 2)
-                top = frame.maxY + LayoutKit.sectionGap
-            }
-            slots.append(.text(caption, frame, text))
-        }
-        return slots + [.text(value, CGRect(x: textMargin, y: top, width: max(width - 2 * textMargin, 1), height: max(bottom - top, 1)),
-                              .value(size, vertical: header.bottom == nil ? .center : .bottom, tone: tone, widest: widest))]
-    }
-
-    /// Buttons with nothing beside or over them: in the middle, and growing from their own.
-    func centered(_ widget: IslandWidget, _ buttons: [WidgetSlot]) -> [WidgetSlot] {
-        let widths = buttons.map { buttonWidth(widget, $0.id, side: $0.frame.height) }
-        var x = (width - widths.reduce(0, +) - LayoutKit.buttonGap * CGFloat(buttons.count - 1)) / 2
-        return zip(buttons, widths).map { button, wide in
-            let side = button.frame.height
-            defer { x += wide + LayoutKit.buttonGap }
-            return .button(button.id, CGRect(x: x + (wide - side) / 2, y: (height - side) / 2, width: side, height: side))
-        }
-    }
-
     /// How wide a button is where its room is `side` tall, in the look it has: what is beside it makes way for it.
     /// `capsule`: a capsule's width to its height.
     func buttonWidth(_ widget: IslandWidget, _ id: ElementID, side: CGFloat, capsule: CGFloat = WidgetPlacement.capsuleRatio) -> CGFloat {
         let look = widget.buttonLook(of: id)
-        guard look.material.hasShape else { return side }
-        return side * look.size * (look.shape == .capsule ? capsule : 1)
+        guard look.hasShape else { return side }
+        return side * look.size * (look.isCapsule ? capsule : 1)
     }
 }

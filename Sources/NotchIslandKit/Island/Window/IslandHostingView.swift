@@ -279,7 +279,6 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
         isDragInside = false
         onDragExited?()
     }
-
 }
 
 /// What a drag onto the notch carries for the shelf: files, or a link, a picture or text it makes a

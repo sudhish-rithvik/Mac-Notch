@@ -10,7 +10,7 @@ import SwiftUI
 
     static func bounds(of symbol: String) -> CGRect {
         if let rect = known[symbol] { return rect }
-        // As `WidgetSymbol` sets it.
+        // As `WidgetButton` sets it.
         let renderer = ImageRenderer(content: Image(systemName: symbol).font(.system(size: reference, weight: .semibold)).foregroundStyle(.white))
         renderer.scale = 1
         let rect = renderer.cgImage.flatMap { ink(in: $0) }.map {

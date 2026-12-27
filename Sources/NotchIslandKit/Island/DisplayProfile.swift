@@ -23,17 +23,6 @@ nonisolated enum DisplayProfile: String, Sendable, CaseIterable {
     /// MacBook Neo (A18 Pro): 2408 × 1506 at 219 ppi, no notch.
     case neo13
 
-    var name: String {
-        switch self {
-        case .air13: "MacBook Air 13.6\""
-        case .air15: "MacBook Air 15.3\""
-        case .pro14: "MacBook Pro 14.2\""
-        case .pro16: "MacBook Pro 16.2\""
-        case .flat13: "MacBook Air / Pro 13.3\""
-        case .neo13: "MacBook Neo 13\""
-        }
-    }
-
     /// The panel's active area in millimetres (pixels over pixel density; what `CGDisplayScreenSize`
     /// reports, measured 290.3 × 188.7 on the 13.6-inch Air).
     var panelSize: CGSize {
@@ -46,9 +35,6 @@ nonisolated enum DisplayProfile: String, Sendable, CaseIterable {
         case .neo13: CGSize(width: 279.3, height: 174.7)   // 2408 × 1506 at 219 ppi
         }
     }
-
-    /// The screen the island was designed on.
-    static let reference = DisplayProfile.air13
     /// Its points per millimetre: 1280 pt across the 13.6-inch panel.
     static let referenceDensity: CGFloat = 1280 / 290.3
     /// A panel within this many millimetres of a profile's, both ways, is that profile (the closest

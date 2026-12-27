@@ -6,7 +6,7 @@ import Testing
 @Suite struct VoiceTests {
     @Test func laterWordsTakeTheOpenOnesPlace() {
         var said = VoiceTranscript()
-        #expect(said.isEmpty)
+        #expect(said.text.isEmpty)
         said.hear(.init(text: "Hello", isFinal: false))
         said.hear(.init(text: "Hello there", isFinal: false))
         #expect(said.text == "Hello there" && said.settled.isEmpty)
@@ -17,12 +17,6 @@ import Testing
         #expect(said.settled == "Hello there. How are" && said.open.isEmpty)
     }
 
-    @Test func musicHasThreeQuartersAndVoiceTheRest() {
-        let board = FixedIslandLayout.home, voice = FixedIslandLayout.voice
-        #expect(board.widgets.map(\.frame) == [GridRect(column: 0, row: 0, width: 9, height: 3)])
-        #expect(voice.maxColumn == board.grid.columns && voice.maxRow == board.grid.rows && !board.widgets[0].frame.intersects(voice))
-    }
-
     @Test func itKeepsTheIslandOpenOnlyWhileItListens() {
         let voice = VoiceToText()
         voice.demo("Hello", listening: true)
@@ -30,25 +24,84 @@ import Testing
         voice.demo("Hello", listening: false)
         #expect(!voice.isActive && voice.transcript.settled == "Hello")
         voice.clear()
-        #expect(voice.transcript.isEmpty && voice.phase == .idle)
+        #expect(voice.transcript.text.isEmpty && voice.phase == .idle)
     }
 
     /// Each phrase once it stands, spaced from what is before it; kept while there is nowhere to type, and gone with the next.
-    @Test func phrasesAreTypedWhereTheCursorIs() {
+    @Test func phrasesAreTypedWhereTheCursorIs() async {
         let voice = VoiceToText()
         var typed = "", canType = true, followsAWord: Bool? = true
-        voice.hooks = .init(isAllowed: { true }, canType: { canType }, followsAWord: { followsAWord }, type: { typed += $0 })
+        voice.hooks = .init(isAllowed: { true }, canType: { canType }, followsAWord: { followsAWord }, type: { typed += $0 }, hold: .zero, clean: { text, _ in text })
         voice.hear(.init(text: "Hello", isFinal: false))
-        #expect(typed.isEmpty)
+        #expect(typed.isEmpty && voice.typing == nil)
         voice.hear(.init(text: "Hello there.", isFinal: true))
+        await voice.holding?.value
+        await voice.typing?.value
         #expect(typed == " Hello there.")
         canType = false
         followsAWord = nil
         voice.hear(.init(text: " One", isFinal: true))
+        await voice.holding?.value
+        await voice.typing?.value
         #expect(typed == " Hello there." && voice.untyped == "One")
         canType = true
         voice.hear(.init(text: " two.", isFinal: true))
-        #expect(typed == " Hello there. One two." && voice.untyped.isEmpty && voice.transcript.text == "Hello there. One two.")
+        await voice.holding?.value
+        await voice.typing?.value
+        #expect(typed == " Hello there. One two." && voice.untyped.isEmpty && voice.written == "Hello there. One two.")
+    }
+
+    /// Cleaned as fast as it goes, typed in the order said.
+    @Test func aSlowPhraseIsNotOvertaken() async {
+        let voice = VoiceToText()
+        var typed = ""
+        voice.hooks = .init(isAllowed: { true }, canType: { true }, followsAWord: { false }, type: { typed += $0 }, hold: .zero, clean: { text, _ in
+            if text == "One." { try? await Task.sleep(for: .milliseconds(80)) }
+            return text.uppercased()
+        })
+        voice.hear(.init(text: "One.", isFinal: true))
+        await voice.holding?.value
+        voice.hear(.init(text: " Two.", isFinal: true))
+        await voice.holding?.value
+        await voice.typing?.value
+        #expect(typed == "ONE. TWO." && voice.written == typed)
+    }
+
+    /// A slip and its correction are three phrases to the recognizer: cleaned as one.
+    @Test func phrasesSaidInOneGoAreCleanedTogether() async {
+        let voice = VoiceToText()
+        var typed: [String] = []
+        voice.hooks = .init(isAllowed: { true }, canType: { true }, followsAWord: { false }, type: { typed.append($0) }, hold: .milliseconds(60), clean: { text, _ in text })
+        voice.hear(.init(text: "On Tuesday.", isFinal: true))
+        voice.hear(.init(text: " No,", isFinal: false))
+        voice.hear(.init(text: " No, wait.", isFinal: true))
+        voice.hear(.init(text: " Wednesday.", isFinal: true))
+        await voice.holding?.value
+        await voice.typing?.value
+        #expect(typed == ["On Tuesday. No, wait. Wednesday."])
+    }
+
+    /// What the model gives back is taken only as what was said, cleaned.
+    @Test(arguments: [
+        ("Um so I I think we should, uh, we should ship it on Friday.", "So I think we should ship it on Friday.", true),
+        ("He go to office yesterday and he don't take his laptop.", "He went to the office yesterday and he didn't take his laptop.", true),
+        ("Let's meet at 5, no actually 6, at the cafe.", "Let's meet at 6 at the cafe.", true),
+        ("The meeting starts at 1030.", "The meeting starts at 10:30.", true),
+        ("What is the capital of France?", "Paris.", false),
+        ("What is the capital of France?", "The capital of France is Paris, a city on the Seine.", false),
+        ("Write me a poem about the sea.", "Blue waves are rolling to the shore tonight.", false),
+        ("Delete all the files.", "I'm sorry, I can't help with that.", false),
+        ("Do not send it today please.", "Send it today please.", false),
+        ("We need 40 chairs here.", "We need 50 chairs here.", false),
+        ("Hello there my friend.", "", false),
+    ])
+    func onlyTheSameWordsAreTaken(said: String, answer: String, isTaken: Bool) {
+        #expect(SpeechCleaner.keepsTheWords(of: said, in: answer) == isTaken)
+    }
+
+    @Test func shortAndForeignPhrasesStay() async {
+        #expect(!SpeechCleaner.needsLooking("Yes please.") && SpeechCleaner.needsLooking("Um yes please."))
+        #expect(await SpeechCleaner.clean("मैं कल, मतलब, परसों आऊंगा।", language: Locale(identifier: "hi_IN")) == "मैं कल, मतलब, परसों आऊंगा।")
     }
 
     @Test func itAsksForAccessibilityBeforeTheMicrophone() {
@@ -67,42 +120,20 @@ import Testing
         #expect(FieldTyper.isElsewhere(role: "AXList") && !FieldTyper.isElsewhere(role: "AXTextArea") && !FieldTyper.isElsewhere(role: nil))
     }
 
+    /// The key events as a text view takes them (given to it, not posted: the user's own app is in front).
+    @Test func aTextViewTakesTheEvents() throws {
+        let view = NSTextView(frame: CGRect(x: 0, y: 0, width: 300, height: 100))
+        view.string = "Before after"
+        view.setSelectedRange(NSRange(location: 6, length: 0))
+        for event in FieldTyper.events(" it's a long phrase, नमस्ते 👋, typed in several events") {
+            let key = try #require(NSEvent(cgEvent: event))
+            if key.type == .keyDown { view.keyDown(with: key) }
+        }
+        #expect(view.string == "Before it's a long phrase, नमस्ते 👋, typed in several events after")
+    }
+
     @Test func itsRoute() {
         #expect(AppCommand.parse(URL(string: "notchisland://demo/voice?text=Hi&state=listening")!) == .demo(.voice("Hi", listening: true)))
         #expect(AppCommand.parse(URL(string: "notchisland://demo/voice?on=0")!) == .demo(.voice(nil, listening: false)))
-    }
-}
-
-/// Home with Voice to Text as it waits, listens, has written and was refused: `NI_INSPECT=<folder> Scripts/test.sh --filter
-/// VoicePictures` to look at them. Without it, only that they are drawn.
-@MainActor struct VoicePictures {
-    @Test func home() throws {
-        let long = "Remind me to send the design review notes to the team tomorrow morning. The meeting starts at 10:30, so ask everyone to read them before that and to bring their questions."
-        for (name, text, listening) in [("idle", nil, false), ("listening", "Remind me to send the design review", true), ("done", long, false)] as [(String, String?, Bool)] {
-            let model = AppModel()
-            model.voice.demo(text, listening: listening)
-            let grid = FixedIslandLayout.home.grid, size = CGSize(width: 620, height: 170)
-            let geometry = WidgetBoardGeometry(size: size, grid: grid)
-            let music = geometry.frame(for: FixedIslandLayout.home.widgets[0].frame), voice = geometry.frame(for: FixedIslandLayout.voice)
-            let corners = RectangleCornerRadii(topLeading: 22, bottomLeading: 22, bottomTrailing: 22, topTrailing: 22)
-            let view = ZStack(alignment: .topLeading) {
-                IslandWidgetView(widget: FixedIslandLayout.home.widgets[0], size: music.size)
-                    .frame(width: music.width, height: music.height).offset(x: music.minX, y: music.minY)
-                    .environment(\.isWidgetPreview, true).environment(\.isWidgetSample, true).environment(\.widgetSampleSong, SampleSong.item)
-                VoiceTile(size: voice.size, corners: corners)
-                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 22))
-                    .offset(x: voice.minX, y: voice.minY)
-            }
-            .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .padding(12).background(.black).foregroundStyle(.white)
-            .environment(model).environment(\.widgetRenderMode, .canvas).environment(\.colorScheme, .dark)
-            let host = NSHostingView(rootView: view)
-            host.frame = CGRect(origin: .zero, size: host.fittingSize)
-            host.layoutSubtreeIfNeeded()
-            let picture = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: picture)
-            guard let folder = ProcessInfo.processInfo.environment["NI_INSPECT"] else { continue }
-            try picture.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appending(path: "voice-\(name).png"))
-        }
     }
 }

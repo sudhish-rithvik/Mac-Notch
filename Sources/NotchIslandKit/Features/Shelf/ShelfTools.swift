@@ -28,7 +28,6 @@ nonisolated enum ShelfTool: Sendable, Equatable {
         case png, jpeg
 
         var type: UTType { self == .png ? .png : .jpeg }
-        var fileType: NSBitmapImageRep.FileType { self == .png ? .png : .jpeg }
     }
 }
 

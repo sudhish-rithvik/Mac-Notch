@@ -21,8 +21,6 @@ import AppKit
     private var handlers: [(token: Token, everyButton: Bool, handler: Handler)] = []
     private var monitors: [Any] = []
 
-    var isRunning: Bool { !monitors.isEmpty }
-
     /// `everyButton`: the right one and the others too, not only the left.
     func add(everyButton: Bool = false, _ handler: @escaping Handler) -> Token {
         let token = Token()

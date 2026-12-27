@@ -17,10 +17,9 @@ nonisolated enum ConcentricGeometry {
     }
 
     /// A widget's corners at `rect` on the board: 20, the board's corner radius where it sits in a
-    /// bottom corner of the board, a circle when it is one cell. Never more than half a side.
+    /// bottom corner of the board. Never more than half a side.
     static func outer(for rect: GridRect, grid: BoardGrid, size: CGSize, boardCorner: CGFloat) -> RectangleCornerRadii {
         let half = min(size.width, size.height) / 2
-        if rect.width == 1, rect.height == 1 { return .uniform(half) }
         let standard = min(WidgetMetrics.cornerRadius, half)
         let bottom = rect.maxRow == grid.rows
         let corner = min(max(boardCorner, 0), half)

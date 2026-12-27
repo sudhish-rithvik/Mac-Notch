@@ -5,29 +5,6 @@ import Testing
 
 /// What is going on, under the open panel's widgets.
 @Suite struct LiveStripTests {
-    @Test(arguments: IslandScale.allCases) func thePanelIsTallerByItsRowsOnly(_ scale: IslandScale) {
-        var layout = IslandLayout(notch: CGSize(width: 185, height: 32), scale: scale, screen: CGSize(width: 1280, height: 832))
-        let bare = layout.size(for: .expanded(.home)), shelf = layout.size(for: .expanded(.shelf))
-        let others: [IslandPresentation] = [.idle, .settings, .expanded(.whatsNew), .expanded(.agent), .compact(.agents(1))]
-        let before = others.map(layout.size(for:))
-        #expect(layout.liveStripHeight == 0)
-        var last: CGFloat = 0
-        for rows in 1...LiveItem.most {
-            layout.liveRows = rows
-            #expect(layout.liveStripHeight > last)
-            last = layout.liveStripHeight
-            #expect(layout.size(for: .expanded(.home)) == CGSize(width: bare.width, height: bare.height + last))
-            #expect(layout.size(for: .expanded(.shelf)) == CGSize(width: shelf.width, height: shelf.height + last))
-        }
-        // Nothing else grows with it.
-        #expect(others.map(layout.size(for:)) == before)
-        #expect(layout.size(for: .expanded(.home)).height < 832)
-    }
-
-    @Test func itStandsUnderThePanelsOwnPages() {
-        #expect(ExpandedPage.allCases.allSatisfy(\.hasLiveStrip) && ExpandedPage.newCustom().hasLiveStrip)
-        for page: ExpandedPage in [.whatsNew, .appInfo, .camera, .cameraFull, .agent, .recording] { #expect(!page.hasLiveStrip) }
-    }
 
     @Test func moreThanFitAreCounted() {
         let items = (0..<5).map { LiveItem(id: "\($0)", kind: .agent, symbol: "", color: .red, title: "\($0)", text: "a") }
@@ -57,14 +34,6 @@ import Testing
         #expect(!model.currentLiveItems.contains { [.agent, .question, .done].contains($0.kind) })
     }
 
-    @MainActor @Test func aPictureHasNone() {
-        let model = AppModel()
-        model.agents.demo(.working)
-        model.isPictureScene = true
-        #expect(model.currentLiveItems.isEmpty)
-        model.agents.demo(nil)
-    }
-
     /// Pressed beside its buttons, a row never stops a recording or installs anything.
     @MainActor @Test func theRowItselfOnlyLeads() {
         let model = AppModel()
@@ -75,6 +44,30 @@ import Testing
         #expect(model.recorder.isRecording)
         if let row { model.act(on: row) }
         #expect(!model.recorder.isRecording)
+    }
+
+    @Test(arguments: IslandScale.allCases) func thePanelIsTallerByItsRowsOnly(_ scale: IslandScale) {
+        var layout = IslandLayout(notch: CGSize(width: 185, height: 32), scale: scale, screen: CGSize(width: 1280, height: 832))
+        let bare = layout.size(for: .expanded(.home)), shelf = layout.size(for: .expanded(.shelf))
+        let others: [IslandPresentation] = [.idle, .expanded(.whatsNew), .expanded(.agent), .compact(.agents(1))]
+        let before = others.map(layout.size(for:))
+        #expect(layout.liveStripHeight == 0)
+        var last: CGFloat = 0
+        for rows in 1...LiveItem.most {
+            layout.liveRows = rows
+            #expect(layout.liveStripHeight > last)
+            last = layout.liveStripHeight
+            #expect(layout.size(for: .expanded(.home)) == CGSize(width: bare.width, height: bare.height + last))
+            #expect(layout.size(for: .expanded(.shelf)) == CGSize(width: shelf.width, height: shelf.height + last))
+        }
+        // Nothing else grows with it.
+        #expect(others.map(layout.size(for:)) == before)
+        #expect(layout.size(for: .expanded(.home)).height < 832)
+    }
+
+    @Test func itStandsUnderThePanelsOwnPages() {
+        for page in ExpandedPage.allCases { #expect(page.hasLiveStrip) }
+        for page: ExpandedPage in [.whatsNew, .agent, .recording] { #expect(!page.hasLiveStrip) }
     }
 }
 
@@ -103,27 +96,4 @@ import Testing
         try image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
     }
 
-    @Test func thePanel() throws {
-        let model = AppModel()
-        try draw("none", model)
-        model.agents.demo(.working)
-        try draw("working", model)
-        try draw("shelf", model, page: .shelf)
-        model.agents.demo(.command)
-        try draw("question", model)
-        model.agents.demo(.done)
-        try draw("done", model)
-        model.agents.demo(nil)
-        let start = Date().addingTimeInterval(270)
-        model.meetings.demo([CalendarEvent(id: "a", title: "Quarterly planning with the whole product and marketing team, part two", start: start, end: start.addingTimeInterval(2700),
-                                           isAllDay: false, calendarID: "", red: 0.35, green: 0.62, blue: 1, location: nil, call: MeetingLink(MeetingDemo.links[.zoom] ?? ""))], lead: 5)
-        try draw("meeting", model)
-        model.recorder.demo(true)
-        model.agents.demo(.several)
-        #expect(model.currentLiveItems.count == LiveItem.most)
-        try draw("full", model)
-        model.recorder.demo(false)
-        model.agents.demo(nil)
-        model.meetings.demo(nil)
-    }
 }

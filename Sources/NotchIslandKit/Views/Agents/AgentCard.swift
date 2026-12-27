@@ -67,7 +67,7 @@ enum AgentStyle {
         switch state {
         case .working: working
         case .asks: waiting
-        case .done: UpdateStyle.green
+        case .done: Color(red: 0.2, green: 0.78, blue: 0.35)
         case .failed: Color(red: 1, green: 0.35, blue: 0.3)
         }
     }
@@ -149,7 +149,7 @@ struct AgentCard: View {
                 round("xmark", String(localized: "Not here: it goes on asking where it runs")) { agents.click(.leave, on: request) }
                 wide("Deny", tint: nil) { agents.click(.deny, on: request) }
                     .opacity(isCalm ? 0.45 : 1)
-                wide("Allow", tint: UpdateStyle.green) { agents.click(.allow, on: request) }
+                wide("Allow", tint: Color(red: 0.2, green: 0.78, blue: 0.35)) { agents.click(.allow, on: request) }
                     .opacity(isCalm ? 0.45 : 1)
             } else {
                 Spacer(minLength: 8)

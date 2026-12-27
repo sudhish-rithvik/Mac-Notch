@@ -13,44 +13,27 @@ nonisolated struct FittedText: Equatable {
         var baseline: CGFloat
         /// Cut: it ends in "…" at the room's edge.
         var isCut = false
-        /// Its words are spread to the room's width.
-        var isSpread = false
     }
 
     /// The letters' size, in points.
     var points: CGFloat
     var lines: [Line]
-    /// From one baseline to the next.
-    var pitch: CGFloat
-    /// Where the letters are, in the room: from the first line's capitals to the last baseline (to
-    /// what hangs under it in a box of its own), as wide as the widest line.
-    var letters: CGRect
-    /// How many lines the text may take in this room at this size.
-    var capacity: Int
 
     var isCut: Bool { lines.last?.isCut == true }
 }
 
 /// Sets a widget's texts: how large their letters are, on how many lines, and where they are cut.
 ///
-/// **One size.** A text has its widget's size, or the one set in Customize. In a box of its own without a
-/// set size it is as large as fills the box, up to what still belongs to its widget (`TextSlot.most(in:)`): two
-/// letters in a large box are a large title, not a poster. On a number of lines that was set, its letters are
-/// as large as that many lines of them fill the box, whatever it reads.
-///
-/// **Shrink: a long text is whole.** It goes on as many lines as its room holds (or were set), and its letters
-/// get exactly as much smaller as it takes — a hair smaller on one line rather than on two for a letter too
-/// many, on another line where that makes it clearly larger. It is cut only where it could not be read any more:
-/// under `lowest`, on many lines a little larger (`lowestInLines`). **Cut**: every text at the one size, a longer
-/// one ends in "…" (a list's lines, by themselves). No figure is ever cut and no word broken — but in a box of its
-/// layout's one too long to be read on a line (a file's name).
+/// **A long text is whole.** It goes on as many lines as its box holds, and its letters get exactly as much smaller as it
+/// takes — a hair smaller on one line rather than on two for a letter too many, on another line where that makes it clearly
+/// larger. It is cut only where it could not be read any more: under `lowest`, on many lines a little larger
+/// (`lowestInLines`). No figure is ever cut and no word broken — but one too long to be read on a line (a file's name).
 ///
 /// **Its lines are even.** Words are shared out over the lines a text takes; none is left alone on the last.
 ///
-/// The room is filled with letters, not with lines: the first line's capitals touch its top, and there is
-/// room under the last for what hangs there — in every text, so a title without a g is no larger than one
-/// with. Measured with CoreText in the font it is drawn in, line by line; `WidgetText` draws exactly these
-/// lines at these places, so a text is never set one way and drawn another.
+/// The room is filled with letters, not with lines: the first line's capitals touch its top, and there is room under the
+/// last for what hangs there — in every text, so a title without a g is no larger than one with. Measured with CoreText in
+/// the font it is drawn in, line by line; `WidgetText` draws exactly these lines at these places.
 @MainActor enum TextFit {
     /// The steps a fitted size moves in, in points.
     static let step: CGFloat = 0.25
@@ -64,35 +47,26 @@ nonisolated struct FittedText: Equatable {
     static let lowestInLines: CGFloat = 8.5
     /// A figure does, rather than be cut: that says something else.
     static let lowestFigure: CGFloat = 5
-    /// The smallest a size is set to in Customize.
-    nonisolated static let leastSet: CGFloat = 6
 
     private struct Key: Hashable {
         var text: String
         var width: CGFloat
         var height: CGFloat
-        var style: TextStyle
         var slot: TextSlot
-        var isBox: Bool
     }
 
     private static var cache: [Key: FittedText] = [:]
 
-    /// `text` in a room of `size`. `isBox`: the room is a box Customize gave it, which the letters fill
-    /// and stay whole in; otherwise it is the widget's own (`TextSlot`), measured from the capitals to
-    /// the baseline.
-    static func fit(_ text: String, in size: CGSize, style: TextStyle, slot: TextSlot, isBox: Bool) -> FittedText {
+    /// `text` in a room of `size`: a box it stays whole in (`TextSlot.isBox`), or a line measured from the capitals to the
+    /// baseline.
+    static func fit(_ text: String, in size: CGSize, slot: TextSlot) -> FittedText {
+        var slot = slot
         // What changes only the drawing changes no size.
-        var measured = style
-        measured.color = .automatic
-        measured.background = nil
-        measured.isUnderlined = false
-        measured.isStruckThrough = false
-        measured.box = nil
+        slot.tone = .primary
         // Figures all as wide take the same room whichever they are: a running clock, a new text every second,
         // is measured once.
         let alike = slot.hasEvenDigits ? String(text.map { $0.isASCII && $0.isNumber ? "0" : $0 }) : text
-        var key = Key(text: alike, width: size.width, height: size.height, style: measured, slot: slot, isBox: isBox)
+        var key = Key(text: alike, width: size.width, height: size.height, slot: slot)
         if var known = cache[key] {
             if known.lines.count == 1 {
                 known.lines[0].text = oneLine(text)
@@ -105,9 +79,8 @@ nonisolated struct FittedText: Equatable {
             key.text = text
             if let known = cache[key] { return known }
         }
-        let fitted = make(text, in: size, style: measured, slot: slot, isBox: isBox)
+        let fitted = make(text, in: size, slot: slot)
         if fitted.lines.count == 1 { key.text = alike }
-        // A board's texts and the steps of a drag.
         if cache.count > 400 { cache.removeAll(keepingCapacity: true) }
         cache[key] = fitted
         return fitted
@@ -126,30 +99,28 @@ nonisolated struct FittedText: Equatable {
         var unitFont: NSFont?
     }
 
-    private static func face(_ style: TextStyle, slot: TextSlot, points: CGFloat) -> Face {
+    private static func face(_ slot: TextSlot, points: CGFloat) -> Face {
         let hasUnits = slot.unit != nil || slot.hasSmallUnits
-        return Face(font: font(style, slot: slot, points: points), slot: hasUnits ? slot : nil,
-                    unitFont: hasUnits ? unitFont(style, slot: slot, points: points) : nil)
+        return Face(font: font(slot, points: points), slot: hasUnits ? slot : nil,
+                    unitFont: hasUnits ? unitFont(slot, points: points) : nil)
     }
 
     /// The font of a unit after a figure `points` large.
-    static func unitFont(_ style: TextStyle, slot: TextSlot, points: CGFloat) -> NSFont {
+    static func unitFont(_ slot: TextSlot, points: CGFloat) -> NSFont {
         var slot = slot
         slot.weight = .medium
-        return font(style, slot: slot, points: points * TextSlot.unitShare)
+        return font(slot, points: points * TextSlot.unitShare)
     }
 
     /// The font a text is set in, at `points`.
-    static func font(_ style: TextStyle, slot: TextSlot, points: CGFloat) -> NSFont {
-        TextFonts.font(points: points, weight: style.isBold ? .bold : slot.weight, design: style.design == .standard ? slot.design : style.design,
-                       isItalic: style.isItalic, hasEvenDigits: slot.hasEvenDigits)
+    static func font(_ slot: TextSlot, points: CGFloat) -> NSFont {
+        TextFonts.font(points: points, weight: slot.weight, design: slot.design, hasEvenDigits: slot.hasEvenDigits)
     }
 
     // MARK: Sizing
 
     /// A text's room, and how it may be set in it.
     private struct Setting {
-        var style: TextStyle
         var slot: TextSlot
         var size: CGSize
         var isBox: Bool
@@ -157,7 +128,7 @@ nonisolated struct FittedText: Equatable {
         /// At most this many lines.
         var most: Int
 
-        func face(_ points: CGFloat) -> Face { TextFit.face(style, slot: slot, points: points) }
+        func face(_ points: CGFloat) -> Face { TextFit.face(slot, points: points) }
         /// From one line to the next.
         func pitch(_ points: CGFloat) -> CGFloat { points * LayoutKit.linePitch }
         /// The lines its height holds; 0: not one.
@@ -166,38 +137,21 @@ nonisolated struct FittedText: Equatable {
             guard one <= size.height + slack else { return 0 }
             return Int(((size.height + slack - one) / max(pitch(points), 1)).rounded(.down)) + 1
         }
-        /// The size at which so many lines are as tall as the room.
-        func tallest(lines: Int = 1) -> CGFloat {
-            max((size.height + slack) / max((isBox ? extent.height : extent.cap) + CGFloat(lines - 1) * LayoutKit.linePitch, 0.1), 1)
-        }
+        /// The size at which a line is as tall as the room.
+        var tallest: CGFloat { max((size.height + slack) / max(isBox ? extent.height : extent.cap, 0.1), 1) }
     }
 
-    private static func make(_ text: String, in size: CGSize, style: TextStyle, slot: TextSlot, isBox: Bool) -> FittedText {
+    private static func make(_ text: String, in size: CGSize, slot: TextSlot) -> FittedText {
         // With what its widest reading has over and under it: its line stays where it is as the text changes.
-        var extent = extent(of: text, style: style, slot: slot, isBox: isBox)
-        if isBox, let widest = slot.widest, widest != text { extent.formUnion(Self.extent(of: widest, style: style, slot: slot)) }
-        // The lines set, or as many as its box holds; a figure, and a text in its widget's own room, the widget's.
-        var setting = Setting(style: style, slot: slot, size: size, isBox: isBox, extent: extent,
-                              most: slot.mostLines(style, isBox: isBox, height: size.height))
-        // A long title is rather on another line than cut (`TextSlot.box`).
-        if slot.box != nil, style.maxLines != nil, slot.overflow(style, isBox: true) == .shrink,
-           lineCount(text, ends: ends(in: text, setting), min(lowest, setting.tallest()), setting) == nil {
-            setting.style.maxLines = nil
-            setting.most = .max
-        }
-        let own = min(style.size.map { CGFloat($0) } ?? slot.size, setting.tallest())
-        // On lines that were set, as large as so many fill the box: a short text is no larger than a long one.
-        let most = min(slot.most(in: size.height), max(setting.tallest(lines: slot.hasEvenDigits || slot.box != nil ? 1 : style.maxLines ?? 1), own))
-        let top = isBox && style.size == nil ? most : own
-        // Every text at the one size, a longer one cut; a figure, which cut says something else, smaller where it would be.
-        guard slot.overflow(style, isBox: isBox) == .shrink || slot.hasEvenDigits && width(of: text, setting.face(top)) > size.width + slack else {
-            return lines(text, points: top, setting)
-        }
+        var extent = extent(of: text, slot: slot, isBox: slot.isBox)
+        if slot.isBox, let widest = slot.widest, widest != text { extent.formUnion(Self.extent(of: widest, slot: slot)) }
+        var setting = Setting(slot: slot, size: size, isBox: slot.isBox, extent: extent, most: slot.mostLines)
+        let own = min(slot.size, setting.tallest), top = slot.isBox ? min(own, slot.limit ?? .infinity) : own
         // No larger than its widest reading is set: where it fits at that size, that one look is all.
         let widest = slot.widest.flatMap { $0 == text ? nil : points($0, own: own, to: top, setting) }
         let points = points(text, own: own, to: widest ?? top, setting)
         // Got down to a size a paragraph is not read at, it has no more lines than are.
-        if !slot.hasEvenDigits, slot.box == nil, style.maxLines == nil, setting.most > 2, points < min(own, lowestInLines),
+        if !slot.hasEvenDigits, !slot.isBox, setting.most > 2, points < min(own, lowestInLines),
            points < leastInLines(text, ends: ends(in: text, setting), setting) - 0.01 { setting.most = 2 }
         return lines(text, points: points, setting)
     }
@@ -209,19 +163,18 @@ nonisolated struct FittedText: Equatable {
             let floor = min(slot.least, lowestFigure, top)
             return largest(from: floor, to: top) { lineCount(text, ends: ends, $0, setting) != nil } ?? floor
         }
-        // On as many lines as there may be; smaller than a paragraph is read at, on two — or on those that were set.
-        let lowest = min(lowest, slot.least), isParagraph = setting.most > 2 && setting.style.maxLines == nil
+        // On as many lines as there may be; smaller than a paragraph is read at, on two.
+        let lowest = min(lowest, slot.least), isParagraph = setting.most > 2
         let least = isParagraph ? leastInLines(text, ends: ends, setting) : lowest
         // (Rather small on several lines than cut, where the layout gave it a box.)
-        let small = (slot.box == nil ? 2 : setting.most, lowest)
+        let small = (slot.isBox ? setting.most : 2, lowest)
         for (lines, lowest) in isParagraph ? [(setting.most, least), small] : [(setting.most, lowest)] {
             var setting = setting
             setting.most = lines
             let floor = min(lowest, top)
             guard let points = largest(from: floor, to: top, where: { lineCount(text, ends: ends, $0, setting) != nil }) else { continue }
-            // On fewer lines, where that is nearly as large; at the size or on lines that were set, as large as it gets.
-            guard setting.style.size == nil || points < own, setting.style.maxLines == nil, !slot.isExact || setting.isBox && (slot.box == nil || setting.most > slot.lines),
-                  let count = lineCount(text, ends: ends, points, setting), count > 1 else { return points }
+            // On fewer lines, where that is nearly as large.
+            guard let count = lineCount(text, ends: ends, points, setting), count > 1 else { return points }
             let calm = max((points / gain / step).rounded(.up) * step, floor)
             guard let fewer = lineCount(text, ends: ends, calm, setting), fewer < count else { return points }
             return largest(from: calm, to: points) { lineCount(text, ends: ends, $0, setting).map { $0 <= fewer } == true } ?? points
@@ -283,7 +236,7 @@ nonisolated struct FittedText: Equatable {
 
     /// The text broken into its lines at `points`, each at its place in the room.
     private static func lines(_ text: String, points: CGFloat, _ setting: Setting) -> FittedText {
-        let (style, slot, size, isBox, extent) = (setting.style, setting.slot, setting.size, setting.isBox, setting.extent)
+        let (slot, size, isBox, extent) = (setting.slot, setting.size, setting.isBox, setting.extent)
         let face = setting.face(points), pitch = setting.pitch(points)
         let held = max(setting.capacity(points), 1)
         var allowed = min(max(setting.most, 1), held)
@@ -307,16 +260,12 @@ nonisolated struct FittedText: Equatable {
                                           baseline: 0, isCut: isCut))
         }
         if pieces.isEmpty { pieces = [FittedText.Line(text: "", x: 0, width: 0, baseline: 0)] }
-        let alignment = style.alignment ?? slot.alignment
         for index in pieces.indices {
             let spare = max(size.width - pieces[index].width, 0)
-            switch alignment {
+            switch slot.alignment {
             case .leading: break
             case .center: pieces[index].x = min(spare / 2 + lean(of: pieces[index].text, face), spare)
             case .trailing: pieces[index].x = spare
-            case .justified:
-                pieces[index].isSpread = index < pieces.count - 1 && pieces[index].text.contains(" ")
-                if pieces[index].isSpread { pieces[index].width = size.width }
             }
         }
         // Up and down: by its capitals and its baseline, what is seen as its middle; in a box, with room for what
@@ -325,7 +274,7 @@ nonisolated struct FittedText: Equatable {
         let span = CGFloat(pieces.count - 1) * pitch
         let cap = face.font.capHeight
         var first: CGFloat
-        switch style.verticalAlignment ?? slot.vertical {
+        switch slot.vertical {
         case .top: first = isBox ? rise : cap
         case .center: first = (size.height - span - cap) / 2 + cap
         case .bottom: first = size.height - span - drop
@@ -336,18 +285,13 @@ nonisolated struct FittedText: Equatable {
             first = low <= high ? min(max(first, low), high) : low <= last ? low : (low + last) / 2
         }
         for index in pieces.indices { pieces[index].baseline = first + CGFloat(index) * pitch }
-        let left = pieces.map(\.x).min() ?? 0
-        let right = pieces.map { $0.x + $0.width }.max() ?? 0
-        let top = first - (isBox ? rise : cap)
-        let bottom = first + span + (isBox ? ink : 0)
-        return FittedText(points: points, lines: pieces, pitch: pitch,
-                          letters: CGRect(x: left, y: top, width: max(right - left, 1), height: max(bottom - top, 1)), capacity: held)
+        return FittedText(points: points, lines: pieces)
     }
 
-    /// The same number of lines, as even as they get: broken at the least width that takes no more. (Not where words
-    /// are spread to the edge, a text is cut, or its lines are written.)
+    /// The same number of lines, as even as they get: broken at the least width that takes no more. (Not where a text
+    /// is cut, or its lines are written.)
     private static func evened(_ ranges: [NSRange], of text: String, ends: Set<Int>, _ face: Face, allowed: Int, _ setting: Setting) -> [NSRange] {
-        guard ranges.count > 1, (setting.style.alignment ?? setting.slot.alignment) != .justified, !text.contains(where: \.isNewline),
+        guard ranges.count > 1, !text.contains(where: \.isNewline),
               isWhole(ranges, of: text, ends: ends, within: allowed) else { return ranges }
         // Words written without spaces (Japanese) are not taken apart for it, where they were whole.
         func apart(_ lines: [NSRange]) -> Int {
@@ -403,12 +347,12 @@ nonisolated struct FittedText: Equatable {
 
     /// Outside a box a text is measured from its capitals to its baseline, whatever it reads: its letters are
     /// not looked at.
-    private static func extent(of text: String, style: TextStyle, slot: TextSlot, isBox: Bool = true) -> Extent {
+    private static func extent(of text: String, slot: TextSlot, isBox: Bool = true) -> Extent {
         let reference: CGFloat = 100
-        let face = face(style, slot: slot, points: reference)
+        let face = face(slot, points: reference)
         let cap = face.font.capHeight / reference
         guard isBox else { return Extent(cap: cap, top: cap, bottom: 0, hangs: 0) }
-        let hangs = !slot.hasEvenDigits ? hang : slot.box == nil ? 0 : TextSlot.figureHang
+        let hangs = !slot.hasEvenDigits ? hang : slot.isBox ? TextSlot.figureHang : 0
         let ink = CTLineGetBoundsWithOptions(line(text, face), .useGlyphPathBounds)
         guard !ink.isNull, ink.height > 0 else { return Extent(cap: cap, top: cap, bottom: 0, hangs: hangs) }
         // The rounds of an O or a 0 reach a hair past the capitals and the baseline: not counted.
@@ -416,25 +360,10 @@ nonisolated struct FittedText: Equatable {
         return Extent(cap: cap, top: top > cap + hair ? top : cap, bottom: bottom > hair ? bottom : 0, hangs: hangs)
     }
 
-    /// How far its letters reach over the capitals, and what is kept free under the baseline, at `points`.
-    static func reach(of text: String, style: TextStyle, slot: TextSlot, points: CGFloat) -> (up: CGFloat, down: CGFloat) {
-        let extent = extent(of: text, style: style, slot: slot)
-        return ((extent.top - extent.cap) * points, max(extent.bottom, extent.hangs) * points)
-    }
-
-    /// The largest size at which `text` is whole in a room of `size`, on the lines it may take.
-    static func most(_ text: String, in size: CGSize, style: TextStyle, slot: TextSlot, isBox: Bool) -> CGFloat {
-        let setting = Setting(style: style, slot: slot, size: size, isBox: isBox, extent: extent(of: text, style: style, slot: slot, isBox: isBox),
-                              most: slot.mostLines(style, isBox: isBox, height: size.height))
-        let ends = ends(in: text, setting)
-        return largest(from: 1, to: setting.tallest()) { lineCount(text, ends: ends, $0, setting) != nil } ?? 1
-    }
-
     private struct Wide: Hashable {
         var text: String
         var width: CGFloat
         var lines: Int
-        var style: TextStyle
         var slot: TextSlot
     }
 
@@ -442,14 +371,14 @@ nonisolated struct FittedText: Equatable {
 
     /// How large `text` is whole on one line `width` wide, on two … on `lines` of them, or as many as it has words, no
     /// larger than its `slot` has it; 0 where it could not be read so (`WidgetRoom.whole`).
-    static func whole(_ text: String, width: CGFloat, lines: Int, style: TextStyle, slot: TextSlot) -> [CGFloat] {
-        let key = Wide(text: text, width: width, lines: lines, style: style, slot: slot)
+    static func whole(_ text: String, width: CGFloat, lines: Int, slot: TextSlot) -> [CGFloat] {
+        let key = Wide(text: text, width: width, lines: lines, slot: slot)
         if let known = wholes[key] { return known }
-        let size = CGSize(width: width, height: 100_000), extent = extent(of: text, style: style, slot: slot, isBox: false)
-        let ends = ends(in: text, Setting(style: style, slot: slot, size: size, isBox: false, extent: extent, most: .max))
+        let size = CGSize(width: width, height: 100_000), extent = extent(of: text, slot: slot, isBox: false)
+        let ends = ends(in: text, Setting(slot: slot, size: size, isBox: false, extent: extent, most: .max))
         let sizes = (1...max(min(lines, ends.count), 1)).map { count in
-            let setting = Setting(style: style, slot: slot, size: size, isBox: false, extent: extent, most: count)
-            let least = slot.box != nil ? slot.least : count > 2 ? leastInLines(text, ends: ends, setting) : lowest
+            let setting = Setting(slot: slot, size: size, isBox: false, extent: extent, most: count)
+            let least = slot.isBox ? slot.least : count > 2 ? leastInLines(text, ends: ends, setting) : lowest
             return largest(from: least, to: slot.size) { lineCount(text, ends: ends, $0, setting) != nil } ?? 0
         }
         if wholes.count > 60 { wholes.removeAll(keepingCapacity: true) }
@@ -457,44 +386,9 @@ nonisolated struct FittedText: Equatable {
         return sizes
     }
 
-    /// A box for `text` at `points`: `box`, or as much more as it takes to hold it whole, no larger
-    /// than `most`. As wide as it was where the text goes on more lines by itself and is on several already.
-    static func box(for text: String, at points: CGFloat, style: TextStyle, slot: TextSlot, from box: CGSize, most: CGSize) -> CGSize {
-        let ends = wordEnds(in: text), endless: CGFloat = 100_000
-        let extent = extent(of: text, style: style, slot: slot)
-        func setting(_ size: CGSize) -> Setting { Setting(style: style, slot: slot, size: size, isBox: true, extent: extent, most: .max) }
-        func lines(_ width: CGFloat) -> Int? { lineCount(text, ends: ends, points, setting(CGSize(width: width, height: endless))) }
-        // The lines set, or as many as there was room for; no more than are as tall as the widget at that size.
-        let own = max(setting(box).capacity(points), 1), limit = min(style.maxLines ?? own, max(setting(most).capacity(points), 1))
-        var width = box.width
-        if lines(width).map({ $0 <= limit }) != true, most.width > width {
-            var low = width, high = most.width
-            while high - low > 0.5, lines(most.width).map({ $0 <= limit }) == true {
-                let middle = (low + high) / 2
-                if lines(middle).map({ $0 <= limit }) == true { high = middle } else { low = middle }
-            }
-            width = min(high.rounded(.up), most.width)
-        }
-        // Lines set have their room though this text takes fewer.
-        let taken = style.maxLines ?? lines(width) ?? own
-        let height = extent.height * points + CGFloat(max(taken, 1) - 1) * points * LayoutKit.linePitch
-        return CGSize(width: max(box.width, width), height: max(box.height, min(height.rounded(.up), most.height)))
-    }
-
-    /// The size at which so many lines of its letters are `height` tall: as large as they come to be there.
-    static func tallest(_ text: String, lines: Int = 1, style: TextStyle, slot: TextSlot, height: CGFloat, isBox: Bool) -> CGFloat {
-        let extent = extent(of: text, style: style, slot: slot)
-        return (height + slack) / max((isBox ? extent.height : extent.cap) + CGFloat(lines - 1) * LayoutKit.linePitch, 0.1)
-    }
-
-    /// How tall a box is for so many lines of its letters at `points`, to the whole point.
-    static func height(of text: String, lines: Int, at points: CGFloat, style: TextStyle, slot: TextSlot) -> CGFloat {
-        ((extent(of: text, style: style, slot: slot).height + CGFloat(lines - 1) * LayoutKit.linePitch) * points - slack).rounded(.up)
-    }
-
     /// How tall so many lines of its letters are in a box, as a share of their size.
-    static func share(of text: String, lines: Int, style: TextStyle, slot: TextSlot) -> CGFloat {
-        extent(of: text, style: style, slot: slot).height + CGFloat(lines - 1) * LayoutKit.linePitch
+    static func share(of text: String, lines: Int, slot: TextSlot) -> CGFloat {
+        extent(of: text, slot: slot).height + CGFloat(lines - 1) * LayoutKit.linePitch
     }
 
     private static func attributed(_ text: String, _ face: Face) -> NSAttributedString {
@@ -539,10 +433,6 @@ nonisolated struct FittedText: Equatable {
         return min(width(of: String(text[unit]), font: font) / 4, 1.5)
     }
 
-    static func lean(of text: String, style: TextStyle, slot: TextSlot, points: CGFloat) -> CGFloat {
-        (style.alignment ?? slot.alignment) == .center ? lean(of: text, face(style, slot: slot, points: points)) : 0
-    }
-
     /// Where a line of `text` may end: after its words, and between the signs of a text written without
     /// spaces (Japanese, Thai) or a word's hyphens.
     private static func wordEnds(in text: String) -> Set<Int> {
@@ -560,7 +450,7 @@ nonisolated struct FittedText: Equatable {
     /// one line there — after its signs ("my_long_file_name.mp3"), or anywhere in a part still too long.
     private static func ends(in text: String, _ setting: Setting) -> Set<Int> {
         let words = wordEnds(in: text)
-        guard setting.slot.sharesRoom, setting.slot.overflow(setting.style, isBox: true) == .shrink else { return words }
+        guard setting.slot.sharesRoom else { return words }
         let size = setting.slot.size, face = setting.face(min(lowestInLines, size)), source = text as NSString, signs = CharacterSet(charactersIn: "_.-/+&,")
         // (After a sign sooner than inside a word: where one line of it would be much smaller than the letters are.)
         let large = setting.face(max(min(lowestInLines, size), size * 0.6))
@@ -617,63 +507,29 @@ nonisolated struct FittedText: Equatable {
         }
         return ranges
     }
-
-    /// Where the letters from `range` of `text` (one line) start and end.
-    static func span(of range: NSRange, in text: String, font: NSFont) -> ClosedRange<CGFloat> {
-        let line = line(text, Face(font: font))
-        let start = CTLineGetOffsetForStringIndex(line, range.location, nil)
-        let end = CTLineGetOffsetForStringIndex(line, range.location + range.length, nil)
-        return min(start, end)...max(start, end)
-    }
 }
 
-/// The system's fonts as text styles ask for them, each made once: a label asks at every change of its
+/// The system's fonts as texts ask for them, each made once: a label asks at every change of its
 /// text, and a font from a descriptor is a fifth of a millisecond.
 @MainActor enum TextFonts {
     private struct Key: Hashable {
         let points: CGFloat
         let weight: NSFont.Weight
         let design: TextStyle.Design
-        let isItalic: Bool
         let hasEvenDigits: Bool
     }
 
     private static var known: [Key: NSFont] = [:]
 
-    /// How far a face without an italic of its own is slanted for one (about the system's 12°).
-    static let slant: CGFloat = 0.21
-
-    static func font(points: CGFloat, weight: NSFont.Weight, design: TextStyle.Design = .standard, isItalic: Bool = false,
-                     hasEvenDigits: Bool = false) -> NSFont {
-        let key = Key(points: points, weight: weight, design: design, isItalic: isItalic, hasEvenDigits: hasEvenDigits)
+    static func font(points: CGFloat, weight: NSFont.Weight, design: TextStyle.Design, hasEvenDigits: Bool) -> NSFont {
+        let key = Key(points: points, weight: weight, design: design, hasEvenDigits: hasEvenDigits)
         if let font = known[key] { return font }
-        let font = make(key)
+        let base = hasEvenDigits ? NSFont.monospacedDigitSystemFont(ofSize: points, weight: weight) : NSFont.systemFont(ofSize: points, weight: weight)
+        let descriptor = design == .rounded ? base.fontDescriptor.withDesign(.rounded) : nil
+        let font = descriptor.flatMap { NSFont(descriptor: $0, size: points) } ?? base
         // The sizes a fitted text tries on its way are many.
         if known.count > 600 { known.removeAll(keepingCapacity: true) }
         known[key] = font
         return font
-    }
-
-    private static func make(_ key: Key) -> NSFont {
-        let points = key.points
-        let base = key.hasEvenDigits ? NSFont.monospacedDigitSystemFont(ofSize: points, weight: key.weight) : NSFont.systemFont(ofSize: points, weight: key.weight)
-        var descriptor = base.fontDescriptor
-        let design: NSFontDescriptor.SystemDesign? = switch key.design {
-        case .standard: nil
-        case .rounded: .rounded
-        case .serif: .serif
-        case .monospaced: .monospaced
-        }
-        if let design, let designed = descriptor.withDesign(design) { descriptor = designed }
-        guard key.isItalic else { return NSFont(descriptor: descriptor, size: points) ?? base }
-        let italic = NSFont(descriptor: descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.italic)), size: points)
-        if let italic, italic.fontDescriptor.symbolicTraits.contains(.italic) { return italic }
-        // A face with no italic of its own (SF Rounded): slanted, as the system slants one. The matrix has
-        // the size in it too — but not where the figures are even: there the size multiplies it.
-        func slanted(_ size: CGFloat) -> NSFont? {
-            NSFont(descriptor: descriptor.addingAttributes([.matrix: AffineTransform(m11: size, m12: 0, m21: size * slant, m22: size, tX: 0, tY: 0)]), size: points)
-        }
-        let font = slanted(points)
-        return (font.map { abs($0.pointSize - points) < 0.01 } == true ? font : slanted(1)) ?? base
     }
 }

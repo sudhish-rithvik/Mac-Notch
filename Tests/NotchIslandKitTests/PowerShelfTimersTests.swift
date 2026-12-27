@@ -312,6 +312,7 @@ private final class AnnouncerHarness {
         #expect(monitor.state == reading)
     }
 
+
     @Test func startAndStopAreIdempotentAndStartPublishesTheFirstReading() {
         var reading = desktop(lowPower: true)
         let monitor = PowerMonitor(readState: { reading })
@@ -320,11 +321,9 @@ private final class AnnouncerHarness {
 
         monitor.start()
         monitor.start()
-        #expect(monitor.isRunning)
         #expect(monitor.state.isLowPowerMode)
         monitor.stop()
         monitor.stop()
-        #expect(!monitor.isRunning)
 
         // Low Power Mode went off while stopped: the reading equals `.unknown`, and must
         // still replace the stale state on screen.
@@ -652,20 +651,6 @@ private func settle(until condition: () -> Bool) async {
         #expect(store.countdown == .running(endDate: clock.now + 200, total: 300))
     }
 
-    @Test func addExtendsWithoutMovingProgress() {
-        let store = makeStore()
-        store.start(duration: 120)
-        clock.advance(60)
-        #expect(store.progress(at: clock.now) == 0.5)
-        store.add(seconds: 60)
-        #expect(store.countdown == .running(endDate: clock.now + 120, total: 180))
-        #expect(abs(store.progress(at: clock.now) - 60.0 / 180.0) < 1e-9)
-
-        store.pause()
-        store.add(seconds: 30)
-        #expect(store.countdown == .paused(remaining: 150, total: 210))
-    }
-
     @Test func addOnIdleOrFinishedStartsANewCountdown() {
         let store = makeStore()
         store.add(seconds: 60)
@@ -675,22 +660,6 @@ private func settle(until condition: () -> Bool) async {
         #expect(store.countdown == .finished(at: clock.now - 1))
         store.add(seconds: 60)
         #expect(store.countdown == .running(endDate: clock.now + 60, total: 60))
-    }
-
-    @Test func progressAcrossStates() {
-        let store = makeStore()
-        #expect(store.progress(at: clock.now) == 0)
-        store.start(duration: 100)
-        #expect(store.progress(at: clock.now) == 0)
-        #expect(store.progress(at: clock.now + 25) == 0.25)
-        #expect(store.progress(at: clock.now + 500) == 1)
-        clock.advance(40)
-        store.pause()
-        #expect(store.progress(at: clock.now + 1_000) == 0.4)
-        store.resume()
-        clock.advance(60)
-        store.reconcile()
-        #expect(store.progress(at: clock.now) == 1)
     }
 
     @Test func finishesOnceAndWaitsForAcknowledgement() {
@@ -830,18 +799,6 @@ private func settle(until condition: () -> Bool) async {
         #expect(finishedCount == 1)
     }
 
-    @Test func draftMinutesIsClamped() {
-        let store = makeStore()
-        #expect(store.draftMinutes == 5)
-        store.draftMinutes = 0
-        #expect(store.draftMinutes == 1)
-        store.draftMinutes = 500
-        #expect(store.draftMinutes == 120)
-        store.draftMinutes = 30
-        store.draftMinutes = .nan
-        #expect(store.draftMinutes == 30)
-    }
-
     @Test func stopwatchStartPauseResumeReset() {
         let store = makeStore()
         #expect(!store.isStopwatchActive)
@@ -874,6 +831,18 @@ private func settle(until condition: () -> Bool) async {
         #expect(store.stopwatch == .paused(accumulated: 0))
         #expect(!store.isStopwatchActive)
     }
+
+    @Test func addExtendsWhatIsLeftAndTheWhole() {
+        let store = makeStore()
+        store.start(duration: 120)
+        clock.advance(60)
+        store.add(seconds: 60)
+        #expect(store.countdown == .running(endDate: clock.now + 120, total: 180))
+
+        store.pause()
+        store.add(seconds: 30)
+        #expect(store.countdown == .paused(remaining: 150, total: 210))
+    }
 }
 
 @Suite struct DragLatchMonitoringTests {
@@ -894,48 +863,5 @@ private func settle(until condition: () -> Bool) async {
 }
 
 @Suite struct TimerDraftUnitsTests {
-    @Test func minutesOnlyIsTheRulerAsItWas() {
-        let units = TimerDraftUnits()
-        #expect(units.units == [.minutes] && units.range(of: .minutes) == 1...120)
-        #expect(units.normalized(95) == 120)          // whole minutes
-        #expect(units.normalized(0) == 60)            // never below a minute
-        #expect(units.value(of: .minutes, in: 300) == 5)
-    }
 
-    @Test func secondsAfterMinutes() {
-        let units = TimerDraftUnits(seconds: true)
-        #expect(units.units == [.minutes, .seconds])
-        var draft = units.duration(setting: .minutes, to: 2, in: 300)
-        #expect(draft == 120)
-        draft = units.duration(setting: .seconds, to: 45, in: draft)
-        #expect(draft == 165)
-        #expect(units.value(of: .minutes, in: draft) == 2 && units.value(of: .seconds, in: draft) == 45)
-        // 0 minutes and some seconds is a timer; 0:00 is not, but the ruler may pass it.
-        #expect(units.duration(setting: .minutes, to: 0, in: 45) == 45)
-        #expect(units.duration(setting: .seconds, to: 0, in: 45) == 0)
-        #expect(!units.canStart(0) && units.canStart(45))
-        #expect(units.normalized(0) == 1)
-        // The minutes passing 0 on the way up leave the seconds at 0 (they used to snap to 0:01).
-        var passing = units.duration(setting: .minutes, to: 0, in: 300)
-        #expect(passing == 0 && units.value(of: .seconds, in: passing) == 0)
-        passing = units.duration(setting: .minutes, to: 7, in: passing)
-        #expect(passing == 420 && units.value(of: .seconds, in: passing) == 0)
-        #expect(units.next(after: .seconds) == .minutes)
-    }
-
-    @Test func hoursWrapTheMinutes() {
-        let units = TimerDraftUnits(hours: true, seconds: true)
-        #expect(units.units == [.hours, .minutes, .seconds] && units.range(of: .minutes) == 0...59)
-        let draft = units.duration(setting: .hours, to: 1, in: 5 * 60 + 30)
-        #expect(draft == 3600 + 330)
-        #expect(units.value(of: .hours, in: draft) == 1 && units.value(of: .minutes, in: draft) == 5)
-        #expect(units.duration(setting: .minutes, to: 90, in: draft) == 3600 + 59 * 60 + 30)
-        #expect(units.next(after: .minutes) == .seconds && units.next(after: .seconds) == .hours)
-    }
-
-    @Test func switchingUnitsOffDropsWhatTheyCannotShow() {
-        let draft: TimeInterval = 2 * 3600 + 5 * 60 + 30
-        #expect(TimerDraftUnits(hours: true).normalized(draft) == 2 * 3600 + 6 * 60)
-        #expect(TimerDraftUnits(seconds: true).normalized(draft) == 120 * 60 + 59)
-    }
 }

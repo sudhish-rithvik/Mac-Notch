@@ -830,41 +830,6 @@ extension View {
         return true
     }
 
-    /// Settings' pages, in a window of their own over the island (`SettingsWindow`): grown out of
-    /// the notch and drawn back into it with the outline, as the island's own content is. `anchor`:
-    /// the island's top centre in `layer`'s superlayer; `length`: the user's open length. Opening
-    /// the pages' own fade brings them in (`SettingsSurfaceView.show`); closing, the surface's
-    /// (`hide`, as long as `leaveShare` of it). The blur only on what holds no glass.
-    func reveal(_ layer: CALayer, about anchor: CGPoint, along track: Track, length: CFTimeInterval) {
-        guard ProcessInfo.processInfo.environment["NI_LAYER_MOTION"] != "0",
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        _ = shrink(layer, along: track, about: anchor)
-        let begin = track.begin(in: layer)
-        for target in Self.blurTargets(in: layer) {
-            if track.opening {
-                blur(target, from: Self.blurRadius, to: 0, duration: length * Self.sharpenShare, begin: begin,
-                     timing: CAMediaTimingFunction(controlPoints: 0.3, 0, 0.4, 1))
-            } else {
-                blur(target, from: 0, to: Self.blurRadius, duration: length * Self.leaveShare, begin: begin,
-                     timing: CAMediaTimingFunction(controlPoints: 0.4, 0, 0.6, 1))
-            }
-        }
-        CATransaction.commit()
-        unblur(after: track.opening ? track.start + length * Self.sharpenShare : track.start + track.duration + 0.15)
-    }
-
-    /// The layers under `layer` (itself if it can) to blur: the largest that hold no glass. A few at
-    /// most: past that, none (each blur is drawn offscreen).
-    private static func blurTargets(in layer: CALayer, depth: Int = 0) -> [CALayer] {
-        guard holdsGlass(layer) else { return [layer] }
-        guard depth < 4 else { return [] }
-        let found = (layer.sublayers ?? []).filter { !$0.isHidden && $0.opacity > 0 }
-            .flatMap { blurTargets(in: $0, depth: depth + 1) }
-        return depth == 0 && found.count > 8 ? [] : found
-    }
-
     /// Into Siri: the items start a little smaller, pulled towards the island's top centre, and
     /// spring into place.
     private func grow(_ item: CALayer, duration: CFTimeInterval) -> Bool {

@@ -711,7 +711,6 @@ final class EqualizerBarsView: NSView {
                 y: 3 * r * s * s + s * s * s)
     }
 
-
     private func applyAnimationState() {
         let now = CACurrentMediaTime()
         starts = specs.map { now - $0.period * $0.phase }
@@ -749,10 +748,5 @@ final class EqualizerBarsView: NSView {
         // that reads the same at 20; capping it is most of the island's cost while playing.
         animation.preferredFrameRateRange = frameRate
         return animation
-    }
-
-    /// Test hook: the animation currently installed on each bar.
-    var installedAnimations: [CAAnimation?] {
-        barLayers.map { $0.animation(forKey: Self.animationKey) }
     }
 }

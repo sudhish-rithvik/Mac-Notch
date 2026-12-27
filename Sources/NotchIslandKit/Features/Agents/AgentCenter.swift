@@ -141,7 +141,6 @@ import Observation
     var isWaiting: Bool { !requests.isEmpty }
     /// At work, or waiting for its user to go on.
     var working: [AgentSession] { sessions.filter { !$0.state.isOver } }
-    var isWorking: Bool { !working.isEmpty }
     /// Agents stand beside the notch, unless something more pressing does.
     var isShown: Bool { !marks.isEmpty }
 
@@ -767,31 +766,6 @@ import Observation
         connect()
     }
 
-    // MARK: The switches
-
-    /// Turned by the user. On, every agent on this Mac is connected at once, also one that was taken out by hand, and the others as soon as they
-    /// are here. Off, the hooks leave them all; where they could not be taken out, that is tried again as the app starts.
-    func turn(_ on: Bool) {
-        guard let model else { return }
-        t3GaveUp = false
-        model.preferences.agents.isOn = on
-        if on { (model.preferences.agents.takenOut, model.preferences.agents.t3TakenOut) = ([], false) }
-        for maker in AgentMaker.allCases { connect(maker, byHand: true) }
-        if on { connectT3(byHand: true) }
-    }
-
-    /// Connected again though its user took it out by hand: Settings' button beside it.
-    func putBack(_ maker: AgentMaker) {
-        model?.preferences.agents.takenOut.remove(maker)
-        connect(maker, byHand: true)
-    }
-
-    func putBackT3() {
-        model?.preferences.agents.t3TakenOut = false
-        t3GaveUp = false
-        connectT3(byHand: true)
-    }
-
     /// What is switched on and not connected yet, tried again: an agent may have come to this Mac since. As the app starts, as any app opens, as
     /// the Mac wakes and as Settings shows it; a look at three folders when there is nothing to do.
     /// `anew`: a T3 that did not let the app in is asked once more. (Not as any app opens: each time its tool has to be started.)
@@ -911,7 +885,7 @@ import Observation
         hooks.isFree = { [weak self, weak model] in
             guard let self, let model else { return false }
             return model.banners.current == nil && !model.island.presentation.isOpen
-                && !model.activity.isSuspended && (!model.isPictureScene || self.isDemo)
+                && !model.activity.isSuspended
         }
         hooks.isFullscreen = { [weak model] in
             // (On one screen the app in front is the one that is seen. One just left counts as in full screen for 0.7 s more, and its icon came

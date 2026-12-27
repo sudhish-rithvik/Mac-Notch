@@ -10,36 +10,23 @@ nonisolated struct WidgetRoom: Equatable, Sendable {
     var padding: CGFloat = WidgetMetrics.padding
     /// The widget's own corners: parts in them are concentric with them.
     var corners: RectangleCornerRadii = .uniform(WidgetMetrics.cornerRadius)
-    /// Between two cells of its board: by it, how large the widget is at another size (`WidgetPlacement.designRoom`).
-    var gap: CGFloat = BoardGrid.standard.gap
-    /// Parts switched on that have nothing to show now (Cancel while no timer runs): the layout may
-    /// give their room to others.
+    /// Parts that have nothing to show now (Cancel while no timer runs).
     var hidden: Set<ElementID> = []
     /// Buttons that say a word now instead of showing a symbol (Listen Again), by how wide it is.
     var words: [ElementID: CGFloat] = [:]
-    /// How large a text that reads something else every time (a song's title) is whole on one line of its room, on two
-    /// and more, in points; 0: too small to read. Told by the widget as it draws them, for those that share a room
-    /// by what they need of it; empty: not known, laid out for a short one, with room for a long one's second line.
-    var whole: [ElementID: [CGFloat]] = [:]
     /// The song Now Playing names, and what its title and artist need of their room (`SongTexts`); nil: laid out for any.
     var song: SongRoom?
 
     var width: CGFloat { size.width }
     var height: CGFloat { size.height }
-    var bounds: CGRect { CGRect(origin: .zero, size: size) }
     /// The widget with its padding.
     var outer: CGSize { CGSize(width: size.width + 2 * padding, height: size.height + 2 * padding) }
+    /// That, from the inside's top-leading corner.
+    var whole: CGRect { CGRect(origin: CGPoint(x: -padding, y: -padding), size: outer) }
 
     /// The inside of a widget `outer` large.
-    init(outer: CGSize, padding: CGFloat, corners: RectangleCornerRadii = .uniform(WidgetMetrics.cornerRadius), hidden: Set<ElementID> = []) {
+    init(outer: CGSize, padding: CGFloat = WidgetMetrics.padding, corners: RectangleCornerRadii = .uniform(WidgetMetrics.cornerRadius)) {
         size = CGSize(width: max(0, outer.width - 2 * padding), height: max(0, outer.height - 2 * padding))
-        self.padding = padding
-        self.corners = corners
-        self.hidden = hidden
-    }
-
-    init(size: CGSize, padding: CGFloat = WidgetMetrics.padding, corners: RectangleCornerRadii = .uniform(WidgetMetrics.cornerRadius)) {
-        self.size = size
         self.padding = padding
         self.corners = corners
     }
@@ -49,9 +36,6 @@ nonisolated struct WidgetRoom: Equatable, Sendable {
         room.hidden.formUnion(parts)
         return room
     }
-
-    /// Whether `widget` draws `part` in this room: switched on and with something to show.
-    func shows(_ part: ElementID, of widget: IslandWidget) -> Bool { widget.shows(part) && !hidden.contains(part) }
 }
 
 /// A song's title and artist in Now Playing's room.
@@ -59,42 +43,26 @@ nonisolated struct SongRoom: Equatable, Sendable {
     /// In the words that are shown (`SongTitle`).
     var title: String
     var artist: String
-    /// In all the words the player has for it.
-    var full: Names?
     /// How tall a box each of the two needs in the room they share, where it is not read in the ones every song has; nil: it is.
     var titleBox: CGFloat?
     var artistBox: CGFloat?
-    /// The artist's letters are never larger: as large as the title's by themselves (`SongTexts.limit`).
+    /// The artist's letters are never larger: as large as the title's.
     var artistLimit: CGFloat?
-    /// Boxes too small for this song, as large as it needs them.
-    var boxes: [ElementID: CGRect] = [:]
-
-    /// It in another room, not fitted there.
-    var unfitted: SongRoom { SongRoom(title: title, artist: artist, full: full) }
-
-    nonisolated struct Names: Equatable, Sendable {
-        var title: String
-        var artist: String
-    }
 }
 
-/// Where a widget's layout puts one of its parts, and how it sets it: what Customize's changes start
-/// from. The layout is a function of the widget and its room alone, so the widget, its editor and its tests all
-/// see the same places. It never goes by what a value reads now — nothing moves as that changes; what little it
-/// has to know (the words on a button, how long a song's title is) its room says.
+/// Where a widget's layout puts one of its parts, and how it sets it. The layout is a function of the widget and its room
+/// alone. It never goes by what a value reads now — nothing moves as that changes; what little it has to know (the words on
+/// a button, how long a song's title is) its room says.
 nonisolated struct WidgetSlot: Equatable, Sendable, Identifiable {
     var id: ElementID
     /// In the widget's inside, from its top-leading corner.
     var frame: CGRect
     var content: Content = .drawing
-    /// A line bent round: a ring, a dial.
-    var isRound = false
-    /// A picture's frame where it is set to reach the widget's edges (`ImageLook.Fit.edges`): to those it is by, past
-    /// them where it is cut. nil: a square as tall as the widget at its leading edge.
+    /// The frame of a picture that reaches the widget's edges.
     var edges: CGRect?
 
     nonisolated enum Content: Equatable, Sendable {
-        /// A part that draws itself in its frame: a line, a ring, a chart, a picture, a list.
+        /// A part that draws itself in its frame: a line, a dial, a picture.
         case drawing
         case text(TextSlot)
         case button(ButtonSlot)
@@ -111,40 +79,31 @@ nonisolated struct WidgetSlot: Equatable, Sendable, Identifiable {
         WidgetSlot(id: id, frame: frame, content: .button(slot))
     }
 
-    static func drawing(_ id: ElementID, _ frame: CGRect, isRound: Bool = false) -> WidgetSlot {
-        WidgetSlot(id: id, frame: frame, isRound: isRound)
-    }
+    static func drawing(_ id: ElementID, _ frame: CGRect) -> WidgetSlot { WidgetSlot(id: id, frame: frame) }
 }
 
-/// How a widget sets one of its texts, before Customize changes it.
+/// How a widget sets one of its texts.
 ///
 /// Its frame is measured in letters, not in lines: the top of the frame is the top of the capitals,
 /// its bottom the last baseline (what hangs under the baseline hangs under the frame). So two texts,
-/// or a text and a button, line up by what is seen. (One with a `box` is measured with all of its letters.)
+/// or a text and a button, line up by what is seen. (A box, `isBox`, is measured with all of its letters.)
 nonisolated struct TextSlot: Equatable, Hashable, Sendable {
-    /// As large as this where it fits, in points; a longer text as much smaller as it takes to be whole
-    /// (`overflow`). One too long to be read whole is cut at `least`, about three quarters: smaller, it no
-    /// longer goes with what is beside it.
+    /// As large as this where it fits, in points; a longer text as much smaller as it takes to be whole. One too long to be
+    /// read whole is cut at `least`, about three quarters: smaller, it no longer goes with what is beside it.
     var size: CGFloat
     var least: CGFloat = 8
-    /// What gives where a text is too long, until Customize says (`overflow(_:isBox:)`): a list's lines are all as
-    /// large, and cut.
-    var overflow = TextStyle.Overflow.shrink
     var weight: NSFont.Weight = .regular
     var design: TextStyle.Design = .standard
     var alignment: TextStyle.Alignment = .leading
     var vertical: TextStyle.VerticalAlignment = .center
     /// At most this many lines: more than one only where it keeps the letters larger.
     var lines = 1
-    /// Its size and its lines are for what it reads now (`WidgetRoom.whole`): set on just those.
-    var isExact = false
-    /// Its frame is a box as Customize's are, so tall: the text goes on as many lines as there is room for, whole with what
-    /// hangs under it, and the editor outlines and lines up the box, not the letters. nil: a line of the widget's.
-    var box: CGFloat?
-    /// Its letters are never larger than this by themselves.
+    /// Its frame is a box: the text is whole in it with what hangs under it. Else it is a line of the widget's.
+    var isBox = false
+    /// Its letters are never larger than this.
     var limit: CGFloat?
-    /// It shares its room with another text by how long each is (a song's title and artist, `SongTexts`): its box is what it
-    /// has, also at a size that was set.
+    /// It shares its room with another text by how long each is (a song's title and artist, `SongTexts`): it goes on as many
+    /// lines as its box has room for.
     var sharesRoom = false
     var tone: Tone = .primary
     /// Figures all as wide, so a running number does not wobble.
@@ -175,21 +134,11 @@ nonisolated struct TextSlot: Equatable, Hashable, Sendable {
         return text.matches(of: /\d(\s?°?\p{L}+)/).map { $0.output.1.startIndex..<$0.output.1.endIndex }
     }
 
-    /// The size a text set at `points` (by Customize) is cut at where it is too long to be whole: as much smaller
-    /// as the widget's own is.
+    /// The size a text set at `points` is cut at where it is too long to be whole.
     func least(at points: CGFloat) -> CGFloat { min(points, size) * min(least / size, 1) }
 
-    /// What gives where a text is too long, in `style`: in a box Customize gave it, one of a list is on its own.
-    func overflow(_ style: TextStyle, isBox: Bool) -> TextStyle.Overflow { style.overflow ?? (isBox && box == nil ? .shrink : overflow) }
-
-    /// The largest they grow by themselves, in a box Customize gave them: still a part of this widget.
-    var most: CGFloat { size * (hasEvenDigits ? 3.5 : 2) }
-
-    /// That in one `height` tall: where its layout gave it a box already, as much larger as Customize made it taller.
-    func most(in height: CGFloat) -> CGFloat {
-        guard let box else { return most }
-        return min(size * min(max(height / max(box, 1), 1), hasEvenDigits ? 3.5 : 1.5), limit ?? .infinity)
-    }
+    /// On how many lines at most it goes.
+    var mostLines: Int { isBox && sharesRoom ? .max : lines }
 
     nonisolated enum Tone: Hashable, Sendable {
         /// The widget's main text.
@@ -198,6 +147,8 @@ nonisolated struct TextSlot: Equatable, Hashable, Sendable {
         case secondary
         /// In the widget's own colour (the timer's orange).
         case accent
+        /// In the colour of the song's cover.
+        case cover
     }
 
     /// A figure: the value a widget is about.
@@ -208,23 +159,19 @@ nonisolated struct TextSlot: Equatable, Hashable, Sendable {
     }
 
     /// A name: what the widget, or its main part, is called.
-    static func name(_ size: CGFloat, alignment: TextStyle.Alignment = .leading, vertical: TextStyle.VerticalAlignment = .center,
-                     lines: Int = 1) -> TextSlot {
-        TextSlot(size: size, least: max(size * 0.72, 8), weight: .semibold, alignment: alignment, vertical: vertical, lines: lines)
+    static func name(_ size: CGFloat, alignment: TextStyle.Alignment = .leading) -> TextSlot {
+        TextSlot(size: size, least: max(size * 0.72, 8), weight: .semibold, alignment: alignment)
     }
 
     /// A caption: a word beside or over the value.
-    static func caption(_ size: CGFloat, alignment: TextStyle.Alignment = .leading, vertical: TextStyle.VerticalAlignment = .center,
-                        lines: Int = 1) -> TextSlot {
-        TextSlot(size: size, least: max(size * 0.75, 7.5), weight: .medium, alignment: alignment, vertical: vertical, lines: lines, tone: .secondary)
+    static func caption(_ size: CGFloat, alignment: TextStyle.Alignment = .leading) -> TextSlot {
+        TextSlot(size: size, least: max(size * 0.75, 7.5), weight: .medium, alignment: alignment, tone: .secondary)
     }
 }
 
-/// How a widget draws one of its buttons, before Customize changes it. Its frame is the button's
-/// round shape; a symbol without a shape stands in it.
+/// How a widget draws one of its buttons. Its frame is the button's round shape; a symbol without a shape stands in it.
 nonisolated struct ButtonSlot: Equatable, Hashable, Sendable {
-    /// Where it keeps to as it is made larger, smaller or wider, and where a symbol alone stands: a
-    /// button in the widget's bottom-leading corner grows from that corner.
+    /// Where it keeps to as its look makes it wider: a button in the widget's bottom-leading corner grows from that corner.
     var anchor: UnitPoint = .center
     /// The symbol's size without a shape, as a share of the frame's shorter side.
     var symbolShare: CGFloat = 0.62
@@ -232,19 +179,14 @@ nonisolated struct ButtonSlot: Equatable, Hashable, Sendable {
     var shapedShare: CGFloat?
     /// Its width to its height as a capsule.
     var capsule = WidgetPlacement.capsuleRatio
-    /// How large its shape is, where that is not its frame's shorter side: a symbol alone keeps a small
-    /// room beside its text, and a shape behind it reaches over that.
+    /// How large its shape is, where that is not its frame's shorter side.
     var shapeSide: CGFloat?
-    /// The widget itself is the button (one cell): its background is the button's shape.
-    var isWidget = false
-    /// It keeps its frame whatever its look's shape and size: a ring or a dial, with the look inside it.
+    /// It keeps its frame whatever its look's shape and size.
     var keepsFrame = false
 }
 
-/// Every part of a widget in a room. `arrangement` tells apart the ways a kind lays itself out (a row,
-/// a column, a ring): between two rooms laid out alike, what Customize placed is taken along.
+/// Every part of a widget in a room.
 nonisolated struct WidgetLayout: Equatable, Sendable {
-    var arrangement = 0
     var slots: [WidgetSlot] = []
 
     subscript(_ id: ElementID) -> WidgetSlot? { slots.first { $0.id == id } }
@@ -254,21 +196,9 @@ nonisolated struct WidgetLayout: Equatable, Sendable {
 
 nonisolated extension TextSlot {
     /// How far letters reach over their capitals (an accent) and under their line, as shares of their size: a figure's hardly do.
-    fileprivate var reach: (up: CGFloat, down: CGFloat) { hasEvenDigits ? (0.03, Self.figureHang) : (0.19, 0.21) }
+    private var reach: (up: CGFloat, down: CGFloat) { hasEvenDigits ? (0.03, Self.figureHang) : (0.19, 0.21) }
     /// A comma's under a figure.
     static let figureHang: CGFloat = 0.1
-
-    /// On how many lines at most it goes by itself: its layout's, and as many as there is room for in a box Customize made taller.
-    func mostLines(_ style: TextStyle, isBox: Bool, height: CGFloat) -> Int {
-        if let lines = style.maxLines { return lines }
-        guard isBox, !hasEvenDigits else { return lines }
-        return sharesRoom || box.map { height > $0 * 1.05 } ?? true ? .max : lines
-    }
-
-    /// How tall a room so many lines `points` large need: their letters, in a box with what reaches over and under them.
-    func height(_ points: CGFloat, lines: Int) -> CGFloat {
-        LayoutKit.band(points, lines: lines) + (box == nil ? 0 : (reach.up + reach.down) * points)
-    }
 
     /// The box round a text whose letters stand in `frame`, no further than `free`: they stay where they are in it.
     fileprivate func boxed(_ room: CGRect, free: ClosedRange<CGFloat>) -> CGRect {
@@ -282,22 +212,13 @@ nonisolated extension TextSlot {
     }
 }
 
-nonisolated extension WidgetSlot {
-    /// Where a text's letters may stand in its box, from their capitals to their line.
-    var letters: CGRect {
-        guard let text, text.box != nil else { return frame }
-        let up = text.vertical == .top ? 0 : text.reach.up * text.size, down = text.reach.down * text.size
-        return CGRect(x: frame.minX, y: frame.minY + up, width: frame.width, height: max(frame.height - up - down, 1))
-    }
-}
-
 nonisolated extension WidgetLayout {
-    /// Every text in a box from the start, as one Customize gives it: all the room its layout has for it, the same whatever it
-    /// reads. It is what is outlined, dragged and lined up; the letters go into it, up to their size.
+    /// Every text in a box: all the room its layout has for it, the same whatever it reads. The letters go into it, up to
+    /// their size.
     func boxed(in room: WidgetRoom) -> WidgetLayout {
         var layout = self
         for index in slots.indices {
-            guard var text = slots[index].text, text.box == nil else { continue }
+            guard var text = slots[index].text, !text.isBox else { continue }
             let frame = slots[index].frame
             // Up and down to five points before the widget's edge — a large figure in its corner, which has only a comma's room
             // under it, all but to that — and half the way to a text over or under it, all of it to anything else.
@@ -308,9 +229,8 @@ nonisolated extension WidgetLayout {
                 if slot.frame.maxY <= frame.minY + 0.01 { low = max(low, frame.minY - (frame.minY - slot.frame.maxY) * share) }
                 if slot.frame.minY >= frame.maxY - 0.01 { high = min(high, frame.maxY + (slot.frame.minY - frame.maxY) * share) }
             }
-            let box = text.boxed(frame, free: min(low, high)...max(low, high))
-            text.box = box.height
-            layout.slots[index].frame = box
+            layout.slots[index].frame = text.boxed(frame, free: min(low, high)...max(low, high))
+            text.isBox = true
             layout.slots[index].content = .text(text)
         }
         return layout

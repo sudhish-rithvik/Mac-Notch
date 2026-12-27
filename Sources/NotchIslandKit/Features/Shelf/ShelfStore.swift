@@ -8,7 +8,6 @@ import Observation
 /// fallback when there is no bookmark. Entries whose file is gone — deleted, in the
 /// Trash, or on a volume that is not mounted — are dropped rather than shown broken.
 @Observable final class ShelfStore {
-
     static let defaultsKey = "ni2.shelf"
 
     /// In the order they were added.
@@ -350,7 +349,6 @@ import Observation
 
 /// File-system helpers for the shelf. Stateless.
 nonisolated enum ShelfFiles {
-
     /// A file URL whose file exists and is not sitting in a Trash. A bookmark follows a
     /// deleted file into the Trash, but from the user's point of view it is gone.
     static func isReachable(_ url: URL) -> Bool {

@@ -12,13 +12,11 @@ import SwiftUI
 nonisolated enum Metrics {
     /// 2-pt based spacing scale.
     nonisolated enum Spacing {
-        static let xxSmall: CGFloat = 2
         static let xSmall: CGFloat = 4
         static let small: CGFloat = 6
         static let medium: CGFloat = 8
         static let large: CGFloat = 12
         static let xLarge: CGFloat = 16
-        static let xxLarge: CGFloat = 20
     }
 
     /// Clearance between content and the edge of the physical notch gap, so nothing looks like it
@@ -72,20 +70,9 @@ nonisolated enum Metrics {
         /// Room kept above the bottom edge: half the old 16 pt, still clear of the 30-pt continuous
         /// corners for the widgets' own rounded corners.
         static let pageBottomInset: CGFloat = 8
-        static let columnSpacing: CGFloat = 20
-        static let sideColumnWidth: CGFloat = 170
-        /// Sized so artwork, the text/control stack beside it and the side column share one height
-        /// that nearly fills the page: nothing floats in a gap.
-        static let artworkSize: CGFloat = 104
-        static let artworkMinimumRadius: CGFloat = 12
-        static let bigTimeFontSize: CGFloat = 44
-        static let headerSliderWidth: CGFloat = 90
         static let fileTileWidth: CGFloat = 76
         static let thumbnailSize: CGFloat = 52
         static let thumbnailRadius: CGFloat = 6
-        /// The timer page's control column: the length slider plus Start, and the preset chips
-        /// above it spread to the same width.
-        static let timerControlsWidth: CGFloat = 260
     }
 
     /// Fixed heights for the island's glass controls, like the CAD app's `CadControl`: every
@@ -102,37 +89,10 @@ nonisolated enum Metrics {
             }
         }
 
-        /// Label padding either side of a capsule's text (CAD: 11 pt at 30 pt).
-        static func horizontalPadding(_ size: ControlSize) -> CGFloat {
-            (height(size) * 0.36).rounded()
-        }
-
-        /// Text style of a control's label. Text styles rather than point sizes, so labels track the
-        /// system's type ramp; each one fits its fixed height with room to spare.
-        static func font(_ size: ControlSize) -> Font {
-            switch size {
-            case .mini: .caption2.weight(.semibold)
-            case .small: .subheadline.weight(.semibold)
-            case .large: .body.weight(.semibold)
-            case .extraLarge: .title3.weight(.semibold)
-            default: .callout.weight(.semibold)
-            }
-        }
-
         /// The largest control size that leaves at least 4 pt above and below inside a band of the
         /// notch's height (header ears of the expanded island).
         static func size(fittingBand bandHeight: CGFloat) -> ControlSize {
             bandHeight >= height(.small) + 8 ? .small : .mini
-        }
-
-        /// One step up: the primary control of a row (play/pause) stands out by size as well as tint.
-        static func larger(_ size: ControlSize) -> ControlSize {
-            switch size {
-            case .mini: .small
-            case .small: .regular
-            case .regular: .large
-            default: .extraLarge
-            }
         }
 
         /// One step down, never below `.small`: secondary controls beside a primary area.

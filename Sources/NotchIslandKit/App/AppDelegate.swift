@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         true
         #else
-        UserDefaults.standard.bool(forKey: DiagnosticsCenter.referenceKey)
+        UserDefaults.standard.bool(forKey: "ni2.diagnostics.reference")
         #endif
     }
 
@@ -100,8 +100,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // A board change still waiting for its write (`WidgetStore.persistDelay`).
-        AppModel.shared.boards.flush()
         AppModel.shared.stop()
     }
 }

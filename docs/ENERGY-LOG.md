@@ -1982,3 +1982,16 @@ sound, the last digits are not.
 - Tried and left: the visible lyrics in a window of their own, as the dot: 580 -> 460 mW only, for a second path of scrolling,
   clicks and page turns. Looked at and clean: every new activity, the Lock Screen and Settings' pages have no layer animating
   unseen (all of the app's layers listed with their animations).
+
+## 2026-12-27: the clean-up (old and new release builds in turn, O N O N, M5, AC)
+
+| | old | new |
+| --- | --- | --- |
+| at rest, 30 s: CPU / memory / wakeups | 0.0 % / 15 MB / 15-18 | 0.0 % / 13 MB / 1-9 |
+| five pages opened, 24 s: CPU / memory / cpu-ms | 4.5-4.7 % / 34-35 MB / 1190-1220 | 4.3 % / 31-32 MB / 1100-1120 |
+| Activity Monitor's power, in use | 5.5-5.7 | 4.7-5.3 |
+| app on disk | 51 MB | 13 MB |
+
+- No agent was connected in these runs. Wakeups in use were 491-495 against 203 and 512: too scattered to claim.
+- The closed panel's page is kept for two minutes, not ten: 38 -> 33 MB (one run, after all pages and What's New). An opening later
+  than that builds the page again (50 mJ against 16, measured October 14).

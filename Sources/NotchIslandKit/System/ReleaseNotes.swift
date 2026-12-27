@@ -34,34 +34,9 @@ nonisolated struct ReleaseNotes: Sendable {
 
     /// A tile of the first page (`WhatsNewHighlights`): a picture drawn from what it says, and its title.
     struct Highlight: Identifiable, Sendable {
-        /// What a `.track` tile shows (`WhatsNewHighlights`).
-        enum TrackPicture: Sendable { case looks, hero, coverColor, once, browser, tint, restore }
-        /// What an `.island` tile shows (`WhatsNewHighlights`).
-        enum IslandPicture: Sendable { case opening, bounce, shelfPreview, swipe, levelCard, animations, buttons }
-
-        /// What a `.widget` tile shows (`WidgetPictureView`).
-        enum WidgetPicture: Sendable { case sizes, gallery, titles, textSize, kept, layouts, labels }
-
-        /// What an `.activity` tile shows (`ActivityPictureView`).
-        enum ActivityPicture: Sendable, CaseIterable { case join, lyrics, agent, lockScreen, live, icon, nowPlaying }
-
-        /// What a `.notch` tile shows (`NotchPictureView`).
-        enum NotchPicture: Sendable, CaseIterable { case agents, rows, choose, spaces, settings, battery, oneTap }
-
         /// What the tile draws. Only from what is true of the version: its numbers measured, its symbols
         /// those of its cards.
         enum Visual: Sendable {
-            /// 0.9.3.1's New Track pictures: the island's real photographs, macOS's own controls and icons.
-            case track(TrackPicture)
-            /// 0.9.4's pictures: the island's opening as Settings shows it, the app's own controls, and the
-            /// island's real photographs.
-            case island(IslandPicture)
-            /// 0.9.5's pictures: the widgets themselves.
-            case widget(WidgetPicture)
-            /// 0.9.6's pictures: the notch's new activities, photographed or drawn by the app's own views.
-            case activity(ActivityPicture)
-            /// 0.9.7's pictures: the agents at the notch, the island standing still, Settings' pages.
-            case notch(NotchPicture)
             /// Glossy symbols side by side, the middle one largest.
             case bubbles([Bubble])
             /// A large number in a ring filled to `fraction`, a short line under it.
@@ -100,7 +75,7 @@ nonisolated struct ReleaseNotes: Sendable {
     var version: String
     /// One line under the title of the first page.
     var summary = ""
-    /// The first page's tiles: none, or exactly `highlightSlots`; with none it opens on the cards.
+    /// The first page's tiles: none, or exactly seven (two left, one above the title, two below it, two right); with none it opens on the cards.
     var highlights: [Highlight] = []
     var stats: [Stat] = []
     var new: [Item]
@@ -120,17 +95,6 @@ nonisolated struct ReleaseNotes: Sendable {
     /// A row of the page: a large number's card fits, and three lines of text. Four rows (16 cards) are
     /// lower, so the window doesn't take the whole screen: their cards have three lines at most.
     static func rowHeight(rows: Int) -> CGFloat { rows >= 4 ? 132 : 160 }
-
-    /// The cards a topic may have, the only ones that fill their rows: 2×2, 3×2, 4×2, 3×3, 4×3, 4×4. Asked
-    /// for: at least 4, at most 15 and `manyMore`, always even and square with the window (`InfoCardGrid`).
-    static let allowedCounts: Set<Int> = [4, 6, 8, 9, 12, 16]
-
-    /// The last of 16 cards: a topic says at most 15 things itself.
-    static let manyMore = Item(symbol: "ellipsis.circle.fill", tint: .white, title: String(localized: "And many more…"),
-                               detail: String(localized: "Smaller changes all over. Look around Settings to find them."))
-
-    /// Two left, one above the title, two below it, then two right.
-    static let highlightSlots = 7
 
     /// The first page is as high as three rows of cards.
     static let highlightRows = 3
@@ -168,19 +132,19 @@ nonisolated struct ReleaseNotes: Sendable {
         version: "0.9.7",
         summary: String(localized: "Your AI agents at a glance, an island that stays put as you swipe, and a clearer Settings."),
         highlights: [
-            Highlight(title: String(localized: "Stays put as you swipe"), visual: .notch(.spaces),
+            Highlight(title: String(localized: "Stays put as you swipe"), visual: .flow([.init(symbol: "rectangle.on.rectangle", tint: .cyan), .init(symbol: "arrow.up.left.and.arrow.down.right", tint: .blue)], into: .init(symbol: "macbook", tint: .indigo)),
                       caption: String(localized: "Go from one desktop or full-screen app to another. The island stays at the notch, and so does Settings.")),
-            Highlight(title: String(localized: "What each agent is up to"), visual: .notch(.rows),
+            Highlight(title: String(localized: "What each agent is up to"), visual: .bubbles([.init(symbol: "sparkles", tint: .teal), .init(symbol: "list.bullet", tint: .orange), .init(symbol: "arrow.up.right", tint: .blue)]),
                       caption: String(localized: "Open the island to see every chat, what was said last and a button that takes you there.")),
-            Highlight(title: String(localized: "All your AI agents at the notch"), visual: .notch(.agents),
+            Highlight(title: String(localized: "All your AI agents at the notch"), visual: .orbit(.init(symbol: "sparkles", tint: .purple), around: [.init(symbol: "ellipsis", tint: .gray), .init(symbol: "questionmark", tint: .yellow), .init(symbol: "checkmark", tint: .green), .init(symbol: "xmark", tint: .red)]),
                       caption: String(localized: "Claude, ChatGPT, Antigravity, Vibe and T3 Code connect by themselves. A dot shows how each one is.")),
-            Highlight(title: String(localized: "Choose your agents"), visual: .notch(.choose),
+            Highlight(title: String(localized: "Choose your agents"), visual: .bubbles([.init(symbol: "checkmark", tint: .green), .init(symbol: "sparkles", tint: .teal), .init(symbol: "xmark", tint: .gray)]),
                       caption: String(localized: "Click one in Settings → AI Live Activities to switch it off or on.")),
-            Highlight(title: String(localized: "One click, one tap"), visual: .notch(.oneTap),
+            Highlight(title: String(localized: "One click, one tap"), visual: .bubbles([.init(symbol: "hand.tap.fill", tint: .blue)]),
                       caption: String(localized: "Every click is felt once, even when you press firmly.")),
-            Highlight(title: String(localized: "A clearer Settings"), visual: .notch(.settings),
+            Highlight(title: String(localized: "A clearer Settings"), visual: .bubbles([.init(symbol: "music.note", tint: .pink), .init(symbol: "gearshape.fill", tint: .gray), .init(symbol: "sparkles", tint: .teal)]),
                       caption: String(localized: "Music and AI agents have pages of their own, with a picture of what each feature does.")),
-            Highlight(title: String(localized: "A chart like the iPhone’s"), visual: .notch(.battery),
+            Highlight(title: String(localized: "A chart like the iPhone’s"), visual: .bubbles([.init(symbol: "bolt.fill", tint: .yellow), .init(symbol: "battery.100percent", tint: .green), .init(symbol: "chart.bar.fill", tint: .teal)]),
                       caption: String(localized: "Green bars show the hours on your charger, and hours your Mac slept have bars too.")),
         ],
         new: [

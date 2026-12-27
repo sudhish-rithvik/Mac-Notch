@@ -43,7 +43,6 @@ import SwiftUI
         }
         model.island.didTransition = { [weak self] from, to in
             self?.armSettle()
-            self?.keyboardFollows(from: from, to: to)
             // A screen chosen while the island was open: it goes there once it has closed.
             if !to.isOpen, self?.movesWhenClosed == true {
                 self?.movesWhenClosed = false
@@ -70,7 +69,6 @@ import SwiftUI
         observationGeneration += 1
         model.island.willTransition = nil
         model.island.didTransition = nil
-        giveKeyboardBack()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         screenObserver = nil
         settle.cancel()
@@ -85,7 +83,6 @@ import SwiftUI
         guard suspended != isSuspended else { return }
         isSuspended = suspended
         if suspended {
-            giveKeyboardBack()
             panel?.orderOut(nil)
         } else {
             // Displays may have changed while asleep.
@@ -95,167 +92,6 @@ import SwiftUI
 
     // Legacy demo callback; there is no Settings window to prepare or retain.
     func userAway(_ away: Bool) {}
-
-    // MARK: Keyboard
-
-    /// The window that was key before the assistant took the keyboard, if it was one of ours
-    /// (Settings, Customize); otherwise the keyboard goes back with `NSApp.deactivate()`.
-    private weak var previousKeyWindow: NSWindow?
-    private var resignObserver: (any NSObjectProtocol)?
-    private var outsideClickMonitor: Any?
-    /// Esc for Settings (the assistant handles its own: it steps back before it closes).
-    private var escapeMonitor: Any?
-
-    /// The assistant has the keyboard exactly while it is on screen.
-    private func keyboardFollows(from: IslandPresentation, to: IslandPresentation) {
-        if to.takesKeyboard, !from.takesKeyboard {
-            takeKeyboard()
-        } else if from.takesKeyboard, !to.takesKeyboard {
-            giveKeyboardBack()
-        }
-    }
-
-    /// Makes the island key and the app active, so keystrokes come here. It closes the assistant
-    /// when it stops being key or when the user clicks anywhere else.
-    private func takeKeyboard() {
-        guard let panel, panel.isVisible, !panel.acceptsKeyboard else { return }
-        if let key = NSApp.keyWindow, key !== panel { previousKeyWindow = key }
-        panel.acceptsKeyboard = true
-        panel.makeKey()
-        // Key alone is not enough: the window server keeps sending keystrokes to the active app
-        // (measured). The user just asked for the assistant (a click, a URL), so the cooperative
-        // activation is granted; the app it takes over from gets it back on close (`deactivate`).
-        NSApp.activate()
-        // Except while the system asks for folder access (the first Files read): its prompt takes
-        // the keyboard and the click that answers it, and the assistant waits for the answer.
-        resignObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, !self.model.assistant.isAwaitingFileAccess else { return }
-                // Our own popovers, menus and the colour panel take the keyboard for a moment and
-                // give it back; only another app's window ends the assistant or Settings. Judged a
-                // turn later, once the new key window is known — and while one of our own passing
-                // windows is up (a popover opening or closing leaves no key window for a moment,
-                // which ended Settings as a colour or a symbol was picked), not at all: the panel
-                // takes the keyboard back once they are gone.
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    if NSApp.isActive, NSApp.keyWindow != nil { return }
-                    if self.hasPassingWindow { self.reclaimKeyboardAfterPassingWindows(); return }
-                    self.model.controller.closeKeyboardOverlay()
-                }
-            }
-        }
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            // Only Esc in the panel itself: in a popover it closes the popover first.
-            guard event.keyCode == 53, let self, self.model.island.presentation.isSettings,
-                  event.window === self.panel || event.window is SettingsWindow else { return event }
-            // A popover open over Settings is not key (it took no keystroke yet), so its Esc lands
-            // here: it is the popover's, not Settings'.
-            if let popover = self.ownWindows(excludingPanel: true).first(where: { String(describing: type(of: $0)).contains("Popover") }) {
-                popover.makeKey()
-                popover.sendEvent(event)
-                return nil
-            }
-            self.model.controller.closeSettings()
-            return nil
-        }
-        // A global monitor sees clicks in other apps' windows: the clicks outside. Not only those:
-        // while the app is not active (Settings opened from the island's gear: the panel never
-        // activates it), a click in one of its popovers — a colour's tab, Delete Page… — is reported
-        // here too, and so is one that a see-through pixel of the panel let pass. Judged by where it
-        // landed: on the island or one of our own windows, it is ours.
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
-            guard let self, !self.model.assistant.isAwaitingFileAccess,
-                  !self.isOverOwnUI(NSEvent.mouseLocation) else { return }
-            self.model.controller.closeKeyboardOverlay()
-        }
-    }
-
-    /// Our visible windows that take clicks (popovers, menus, the colour panel…), the panel too
-    /// unless excluded. Overlays that let every click through (the anchor's, the cards') are not.
-    private func ownWindows(excludingPanel: Bool) -> [NSWindow] {
-        NSApp.windows.filter { window in
-            window.isVisible && !window.ignoresMouseEvents && !(excludingPanel && window === panel)
-        }
-    }
-
-    /// `point` (screen coordinates) is on the island as it is drawn, or on another of our windows.
-    private func isOverOwnUI(_ point: NSPoint) -> Bool {
-        if let panel, let hostingView, panel.isVisible,
-           hostingView.islandRect.contains(panel.convertPoint(fromScreen: point)) {
-            return true
-        }
-        return ownWindows(excludingPanel: true).contains { $0.frame.contains(point) }
-    }
-
-    /// One of our own windows that comes and goes over the panel: a popover, a menu, a sheet or an
-    /// alert, the colour panel.
-    private var hasPassingWindow: Bool {
-        NSApp.modalWindow != nil || NSApp.windows.contains { window in
-            window !== panel && window.isVisible && Self.isPassing(window)
-        }
-    }
-
-    /// Not the black over the menu bar in full screen (`BandCoverPanel`): as high as an alert, it is up
-    /// for as long as the island is open there, and counted, Siri and Settings that had lost the
-    /// keyboard waited for it to go, looking every 300 ms, instead of closing.
-    static func isPassing(_ window: NSWindow) -> Bool {
-        guard !(window is SettingsWindow), !(window is BandCoverPanel) else { return false }
-        let name = String(describing: type(of: window))
-        return name.contains("Popover") || name.contains("Menu") || window is NSColorPanel || window.isSheet
-            || window.level.rawValue >= NSWindow.Level.modalPanel.rawValue
-    }
-
-    /// Gives the panel the keyboard back once our passing windows are gone (it lost it to them), or
-    /// ends Settings and the assistant if another app took it meanwhile. Checked a few times a
-    /// second, only while such a window is up.
-    private func reclaimKeyboardAfterPassingWindows() {
-        Task { @MainActor [weak self] in
-            while let self, self.panel?.acceptsKeyboard == true {
-                try? await Task.sleep(for: .milliseconds(300))
-                guard self.panel?.acceptsKeyboard == true else { return }
-                if self.hasPassingWindow { continue }
-                if NSApp.isActive {
-                    if NSApp.keyWindow == nil {
-                        if let settings = SettingsWindow.current, settings.isVisible { settings.makeKey() } else { self.panel?.makeKey() }
-                    }
-                } else {
-                    self.model.controller.closeKeyboardOverlay()
-                }
-                return
-            }
-        }
-    }
-
-    /// After a folder-access prompt: the assistant is still open but no longer key, so keystrokes
-    /// would go elsewhere. Takes the keyboard back (the user just answered a prompt it caused).
-    func assistantNeedsKeyboard() {
-        guard let panel, panel.acceptsKeyboard, model.island.presentation.takesKeyboard, !panel.isKeyWindow else { return }
-        panel.makeKey()
-        NSApp.activate()
-    }
-
-    /// Hands the keyboard back. Clearing `acceptsKeyboard` alone does not resign key (measured).
-    private func giveKeyboardBack() {
-        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
-        resignObserver = nil
-        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
-        outsideClickMonitor = nil
-        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
-        escapeMonitor = nil
-        guard let panel, panel.acceptsKeyboard else { return }
-        if panel.isKeyWindow || NSApp.keyWindow is SettingsWindow {
-            if let previous = previousKeyWindow, previous.isVisible, previous !== panel {
-                previous.makeKey()
-            } else {
-                NSApp.deactivate()
-            }
-        }
-        panel.acceptsKeyboard = false
-        previousKeyWindow = nil
-    }
 
     // MARK: Anchoring
 
@@ -318,7 +154,6 @@ import SwiftUI
         }
         guard let next else {
             panel?.orderOut(nil)
-            SettingsWindow.current?.setSuspended(true)
             Log.window.notice("No screen available; island hidden until one appears")
             return
         }
@@ -330,16 +165,9 @@ import SwiftUI
         if !Self.covers(presentation) { panel.level = IslandPanel.restingLevel }
         stageResting(for: presentation)
         updateRestLine(for: presentation)
-        // Settings' own window goes along: its page area says where it is only as SwiftUI lays it out,
-        // which a screen that moved, or another of the same size, does not ask for.
-        if presentation.isSettings { SettingsWindow.current?.follow(next) }
         guard !isSuspended else { return }
         panel.orderFrontOnStage()
-        SettingsWindow.current?.setSuspended(false)
         hostingView?.setNeedsPointerRefresh()
-        // Given back as the Mac was locked or its screens slept (`setSuspended`): Siri and Settings are
-        // still open, and without it neither Esc nor a click elsewhere closed them.
-        if presentation.takesKeyboard { takeKeyboard() }
     }
 
     private func ensurePanel() -> IslandPanel {
@@ -381,7 +209,7 @@ import SwiftUI
                     return PanelPageMotion.shared.begin(duration: PageSlide.reducedDuration,
                                                         timing: CAMediaTimingFunction(name: .easeOut), glide: 0)
                 }
-                let order = model.pickerPages
+                let order = model.availablePages
                 let side: CGFloat = (order.firstIndex(of: to) ?? 0) >= (order.firstIndex(of: from) ?? 0) ? 1 : -1
                 if isSwipe {
                     // Two fingers turned it: a page's width, both pages seen (`PageSlide.Swipe`).
@@ -399,11 +227,9 @@ import SwiftUI
                                                                                   Float(curve.2), Float(curve.3)),
                                                     glide: side * PageSlide.distance * model.layout.factor)
             }
-            // The content's swap, where it is a plain cross-fade (`IslandRootView`'s rule; Settings
-            // has its own: `crossFadeToSettings`).
+            // The content's swap, where it is a plain cross-fade (`IslandRootView`'s rule).
             model.island.startsContentSwap = { [model] from, to, duration in
-                guard !from.isSettings, !to.isSettings,
-                      model.activity.prefersReducedWork || model.power.isOnBattery || to.isAssistant else { return false }
+                guard model.activity.prefersReducedWork || model.power.isOnBattery else { return false }
                 return ContentSwapMotion.shared.begin(duration: duration)
             }
             hosting.afterLayout = {
@@ -421,9 +247,6 @@ import SwiftUI
     // MARK: Staging
 
     private func willTransition(from: IslandPresentation, to: IslandPresentation) {
-        if let kind = OpeningMeter.Kind.of(from: from, to: to, panelKept: model.island.isPanelKept) {
-            OpeningMeter.shared.begin(kind)
-        }
         // Covering macOS's AirPods card: raised while ours grows, is shown and shrinks.
         if Self.covers(to) || Self.covers(from) { panel?.level = IslandPanel.coveringLevel }
         updateRestLine(for: to, fades: true)
@@ -433,43 +256,21 @@ import SwiftUI
         let fromRect = StageGeometry.islandFrame(for: from, layout: stagedLayout ?? layout, metrics: metrics)
         let toRect = StageGeometry.islandFrame(for: to, layout: layout, metrics: metrics)
         grow(toCover: fromRect.union(toRect))
-        if to.isSettings, !from.isSettings, !from.isIdle { crossFadeToSettings() }
     }
 
-    /// The content grows out of the notch as the island opens (and as Siri grows out of the panel),
-    /// and draws back into it as it closes (`IslandRevealMotion`). Not into or out of Settings
-    /// (its own cross-fade), not under Reduce Motion.
+    /// The content grows out of the notch as the island opens,
+    /// and draws back into it as it closes (`IslandRevealMotion`). Not under Reduce Motion.
     private func reveal(from: IslandPresentation, to: IslandPresentation) {
         guard ProcessInfo.processInfo.environment["NI_LAYER_MOTION"] != "0",
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              !from.isSettings, !to.isSettings else { return }
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let duration = model.preferences.animationDuration
         let growth = IslandPresentation.notchGrowth(from: from, to: to)
-        if growth == true || (to.isAssistant && !from.isAssistant) {
+        if growth == true {
             IslandRevealMotion.shared.open(duration: duration)
         } else if growth == false {
             IslandRevealMotion.shared.close(duration: duration)
         }
     }
-
-    /// Into Settings the island's content cross-fades on the render server, as one picture: the
-    /// panel's widgets (or Siri, or the pill) into Settings' ground. Faded by SwiftUI frame by
-    /// frame, a busy main thread (Settings being set up, most of all the first time) held the fade
-    /// still, and the widgets stood on the growing island for up to half a second (seen on video,
-    /// v0.4.2 too). The island's own content swap is not animated then (`IslandContentStack`).
-    private func crossFadeToSettings() {
-        guard let layer = hostingView?.layer else { return }
-        // What is on screen now (the grown stage, still the old content) is where the fade starts.
-        CATransaction.flush()
-        let fade = CATransition()
-        fade.type = .fade
-        fade.duration = Self.settingsCrossFade
-        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        layer.add(fade, forKey: "settingsCrossFade")
-    }
-
-    /// As long as the content swap it replaces (`Motion.contentSwap`).
-    static let settingsCrossFade: CFTimeInterval = 0.18
 
     private func grow(toCover islands: CGRect) {
         guard let metrics else { return }
@@ -504,7 +305,6 @@ import SwiftUI
         if case .banner(.airPods) = presentation {
             return AirPodsSystemCard.current == .cover
         }
-        if case .banner(.levelCovering) = presentation { return true }
         return false
     }
 
@@ -569,44 +369,6 @@ import SwiftUI
             } else {
                 self.stageResting(for: self.model.island.presentation)
             }
-        }
-    }
-
-    /// `demo/state`. The probe is where SwiftUI placed a box laid out exactly like the island, so a
-    /// stale hosting size or offset shows up as `offset` ≠ 0 against the notch centre.
-    func logState() {
-        guard let panel, let hostingView, let metrics else {
-            Log.window.notice("state: no panel or no screen")
-            return
-        }
-        let presentation = model.island.presentation
-        let expected = StageGeometry.islandFrame(for: presentation, layout: model.layout, metrics: metrics)
-        let measured = probe.island.isNull ? CGRect.null : CGRect(
-            x: panel.frame.minX + probe.island.minX,
-            y: panel.frame.maxY - probe.island.maxY,
-            width: probe.island.width,
-            height: probe.island.height
-        )
-        let offset = measured.isNull ? .nan : measured.midX - metrics.notchRect.midX
-        Log.window.notice("""
-            state: \(String(describing: presentation), privacy: .public) \
-            panel \(panel.frame.logDescription, privacy: .public) visible \(panel.isVisible, privacy: .public) \
-            islandRect \(hostingView.islandRect.logDescription, privacy: .public) \
-            hosting \(hostingView.frame.logDescription, privacy: .public) \
-            swiftUI root \(self.probe.root.logDescription, privacy: .public) \
-            island \(measured.logDescription, privacy: .public) expected \(expected.logDescription, privacy: .public) \
-            offset \(offset, privacy: .public)
-            """)
-        if let root = panel.contentView?.layer {
-            // The layer tree the render server draws, for energy work (what a frame re-renders).
-            let path = NSTemporaryDirectory() + "ni-layers.txt"
-            try? LayerDump.describe(root).write(toFile: path, atomically: true, encoding: .utf8)
-            Log.window.notice("state: layer tree in \(path, privacy: .public)")
-        }
-        if let root = SettingsWindow.current?.contentView?.layer {
-            let path = NSTemporaryDirectory() + "ni-settings-layers.txt"
-            try? LayerDump.describe(root).write(toFile: path, atomically: true, encoding: .utf8)
-            Log.window.notice("state: Settings' layer tree in \(path, privacy: .public)")
         }
     }
 
@@ -678,39 +440,5 @@ extension CGRect {
     /// Compact, locale-free form for the log: `x,y w×h`.
     nonisolated var logDescription: String {
         isNull ? "null" : "\(minX),\(minY) \(width)×\(height)"
-    }
-}
-
-/// `demo/state`'s dump of the island window's layers: class, frame, and whatever makes the render
-/// server work per frame (masks, filters, shadows, backdrops, running animations).
-enum LayerDump {
-    /// `NI_LAYER_DETAIL=1`: every layer's exact frame, corners, colour and gradient too.
-    static let detailed = ProcessInfo.processInfo.environment["NI_LAYER_DETAIL"] == "1"
-
-    static func describe(_ layer: CALayer, depth: Int = 0) -> String {
-        var line = String(repeating: "  ", count: depth) + String(describing: type(of: layer))
-        line += " \(layer.frame.integral)"
-        if let name = layer.name, name.hasPrefix("ni.") { line += " “\(name)”" }
-        if layer.isHidden { line += " hidden" }
-        if layer.opacity < 1 { line += " opacity=\(layer.opacity)" }
-        if layer.mask != nil { line += " MASK" }
-        if layer.masksToBounds { line += " clips" }
-        if let filters = layer.filters, !filters.isEmpty { line += " filters=\(filters)" }
-        if let filters = layer.backgroundFilters, !filters.isEmpty { line += " bgfilters=\(filters)" }
-        if let filter = layer.compositingFilter { line += " comp=\(filter)" }
-        if layer.shadowOpacity > 0 { line += " SHADOW(\(layer.shadowOpacity), r \(layer.shadowRadius), path \(layer.shadowPath != nil))" }
-        if layer.contents != nil { line += " contents" }
-        if detailed {
-            line += " frame=\(layer.frame) r=\(layer.cornerRadius) \(layer.cornerCurve.rawValue) scale=\(layer.contentsScale) edge=\(layer.edgeAntialiasingMask.rawValue) aa=\(layer.allowsEdgeAntialiasing) flipped=\(layer.isGeometryFlipped)"
-            if let color = layer.backgroundColor { line += " bg=\(color.components ?? []) \(color.colorSpace?.name as String? ?? "?")" }
-            if let gradient = layer as? CAGradientLayer {
-                line += " gradient \(gradient.startPoint)→\(gradient.endPoint) \(gradient.locations ?? []) \(gradient.type.rawValue) \((gradient.colors ?? []).map { ($0 as! CGColor).components ?? [] })"
-            }
-        }
-        if let keys = layer.animationKeys(), !keys.isEmpty { line += " anim=\(keys)" }
-        if let mask = layer.mask { line += "\n" + String(repeating: "  ", count: depth + 1) + "mask: " + describe(mask, depth: depth + 2).trimmingCharacters(in: .whitespaces) }
-        var out = line
-        for sub in layer.sublayers ?? [] { out += "\n" + describe(sub, depth: depth + 1) }
-        return out
     }
 }

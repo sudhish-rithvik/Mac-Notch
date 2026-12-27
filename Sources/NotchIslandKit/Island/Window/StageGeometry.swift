@@ -60,7 +60,7 @@ nonisolated enum StageGeometry {
     /// a move that began as one of them: once grown to theirs, the canvas would stay so, and every
     /// pill and banner after it be laid out on nearly the whole screen.
     static func standsOnCanvas(_ stage: CGSize, layout: IslandLayout, metrics: NotchMetrics) -> Bool {
-        let widest = [IslandPresentation.expanded(.home), .assistant(.gallery)]
+        let widest = [IslandPresentation.expanded(.home), ]
             .map { restingFrame(for: $0, layout: layout, metrics: metrics).width }.max() ?? 0
         return stage.width <= widest + 1
     }

@@ -88,11 +88,10 @@ struct IslandRootView: View {
             // field, list and gallery leaving cost ~30 % of a gallery's opening and closing (816 →
             // 575 mJ on the charger, measured); the small pills and banners keep the blur.
             let lightContentSwap = model.activity.prefersReducedWork || model.power.isOnBattery
-                || presentation.isAssistant
             IslandContentStack(
                 presentation: presentation,
                 layout: layout,
-                crossFades: reduceMotion || lightContentSwap || presentation.isSettings,
+                crossFades: reduceMotion || lightContentSwap,
                 thumbnails: thumbnails
             )
             .transition(IslandSurfaceTransition(surface: IslandSurface(
@@ -100,12 +99,12 @@ struct IslandRootView: View {
                 // Siri's surface settles at many sizes as it grows (field, rows, list, gallery):
                 // there the picture would be drawn again for each, on the CPU (+0.2 s per gallery
                 // opening, measured), so it keeps the layers.
-                settledSize: surfaceOf.isAssistant ? .zero : outline.size,
+                settledSize: outline.size,
                 bottomRadius: outline.bottomRadius,
                 shoulderRadius: outline.shoulderRadius,
                 shoulderDrop: outline.shoulderDrop,
                 // Behind every presentation on Clear glass (asked for, October 14).
-                wearsNotchBand: !surfaceOf.isSettings,
+                wearsNotchBand: true,
                 notch: IslandOutline(size: layout.notch, bottomRadius: layout.bottomRadius(for: .idle),
                                      shoulderRadius: layout.shoulderRadius(for: .idle)),
                 glassStyle: glassStyle,
@@ -177,11 +176,11 @@ private struct IslandContentStack: View {
     /// the panel again only shows it, instead of building every view of the page (~25–40 ms in
     /// one burst, the largest part of an open's energy, measured).
     @State private var keptPage: ExpandedPage?
-    /// How long a closed panel is kept for the next open. Ten minutes: an opening 35 s after the
+    /// How long a closed panel is kept for the next open. Two minutes (ten before Dec 27: the memory is wanted back): an opening 35 s after the
     /// last close cost 50 mJ with the page let go after 10 s, 16 mJ with it kept; kept, a volume
     /// banner costs ~4 mJ more (its update goes over the hidden page too) and the rest nothing
     /// (measured, October 14) — one opening pays for seven banners.
-    static let keepDuration: Duration = .seconds(600)
+    static let keepDuration: Duration = .seconds(120)
 
     private struct Kept: Equatable { var page: ExpandedPage?, isClosed: Bool }
 
@@ -215,7 +214,7 @@ private struct IslandContentStack: View {
                     .opacity(isShown ? 1 : 0)
                     // Into Settings the render server cross-fades the whole content instead
                     // (`IslandWindowController.crossFadeToSettings`).
-                    .animation(isShown || presentation.isSettings || model.island.contentSwap != nil ? nil : .easeOut(duration: 0.1), value: isShown)
+                    .animation(isShown || model.island.contentSwap != nil ? nil : .easeOut(duration: 0.1), value: isShown)
                     .environment(\.panelHiding, model.island.panelHiding)
                     .modifier(ContentGlass(style: IslandGlassStyle.drawn(for: .expanded(page), in: model.effectiveGlassStyle)))
                     // The glass is round all of the island's content, and a volume card has another
@@ -237,7 +236,7 @@ private struct IslandContentStack: View {
                         // What is leaving is there for its layers' sake only: unseen as SwiftUI has
                         // it (and so taking no clicks), faded out by the render server.
                         .opacity(shown == presentation ? 1 : 0)
-                        .transition(shown.isSettings ? .identity : .islandContent(reduceMotion: crossFades))
+                        .transition(.islandContent(reduceMotion: crossFades))
                 }
             }
             .layerMarks(.contentBegin, .contentEnd)
@@ -257,7 +256,7 @@ private struct IslandContentStack: View {
         .task(id: Kept(page: shownPage == nil ? keptPage : nil, isClosed: !presentation.isOpen)) {
             guard shownPage == nil, let page = keptPage else { return }
             // Closed on a page no opening comes back to (What's New): the one the next opening shows is kept in its place.
-            // It stayed for all of the ten minutes otherwise, ~15 MB (measured, Dec 26).
+            // It stayed for all of that time otherwise, ~15 MB (measured, Dec 26).
             if !presentation.isOpen, let next = model.controller.pageOpenedNext, next != page {
                 try? await Task.sleep(for: .seconds(1.5))
                 guard !Task.isCancelled else { return }
@@ -326,7 +325,7 @@ extension IslandContentStack {
             // the surface transition), and the halo's shadow pass spanned the whole near-screen-sized
             // page: every frame of any animation in it re-rendered and blurred all of Settings in
             // the window server (0.25–0.75 W while General's animation picture ran, measured).
-            .modifier(GlassLegibility(isInNotchBand: presentation.isPillShaped, isOnSolidGround: presentation.isSettings))
+            .modifier(GlassLegibility(isInNotchBand: presentation.isPillShaped))
             // Concentric corners inside (the artwork) follow the island they belong to.
             .containerShape(IslandShape(bottomRadius: layout.bottomRadius(for: presentation),
                                         shoulderRadius: layout.shoulderRadius(for: presentation)))
@@ -352,9 +351,6 @@ struct GlassLegibility: ViewModifier {
     /// under it in every frame, also over a larger island held during a move (`FadeShadeMask`), and
     /// a dark halo on solid black changes no pixel: none is asked for there, as on solid black.
     let isInNotchBand: Bool
-    /// Settings: no halo at all (and no shadow pass for it).
-    var isOnSolidGround = false
-
     @Environment(\.islandGlassStyle) private var style
 
     static let opacity: Double = 0.18
@@ -362,11 +358,7 @@ struct GlassLegibility: ViewModifier {
 
     func body(content: Content) -> some View {
         let isSeen = style.hasGlassSurface && !(isInNotchBand && style == .fade)
-        if isOnSolidGround {
-            content
-        } else {
-            content.shadow(color: .black.opacity(isSeen ? Self.opacity : 0), radius: Self.radius)
-        }
+        content.shadow(color: .black.opacity(isSeen ? Self.opacity : 0), radius: Self.radius)
     }
 }
 
@@ -386,31 +378,10 @@ private struct IslandContent: View {
             BannerView(kind: kind)
         case .expanded(.recording):
             RecordingCard()
-        case .expanded(.update):
-            UpdateCard()
-        case .expanded(.meeting):
-            MeetingCard()
         case .expanded(.agent):
             AgentCard(presentation: presentation)
         case .expanded(let page):
-            // The camera grown into the island lies over the panel it grew from, which waits under
-            // it unseen (its board as it was, the widget's view of the camera kept): yellow and red
-            // only show it again.
-            let isCamera = page.isCamera
-            ExpandedView(page: isCamera ? model.camera.returnPage : page, thumbnails: thumbnails)
-                .opacity(isCamera ? 0 : 1)
-                .allowsHitTesting(!isCamera)
-                .overlay {
-                    if isCamera {
-                        CameraStageView(page: page)
-                            // Out of the notch, as the island's content opens: from the top, larger.
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.86, anchor: .top)),
-                                                    removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .top))))
-                    }
-                }
-                .animation(Motion.content, value: isCamera)
-        case .assistant, .settings:
-            EmptyView()
+            ExpandedView(page: page, thumbnails: thumbnails)
         }
     }
 }
@@ -579,7 +550,6 @@ nonisolated private struct IslandSurface: ViewModifier, Animatable {
         .clipShape(drawn)
     }
 }
-
 
 extension AnyTransition {
     /// Content swaps inside the island: a blur-replace, or a plain cross-fade under Reduce Motion (and

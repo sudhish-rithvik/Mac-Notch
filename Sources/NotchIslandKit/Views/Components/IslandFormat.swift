@@ -39,34 +39,10 @@ nonisolated enum IslandFormat {
         min(max(fraction, 0), 1).formatted(.percent.precision(.fractionLength(0)))
     }
 
-    /// Whole percent as a number: an animation value that changes only when the shown text does.
-    static func percentValue(_ fraction: Double) -> Double {
-        (min(max(fraction, 0), 1) * 100).rounded()
-    }
-
     /// "1 hr, 12 min" / "45 min" — system abbreviated units, localised.
     static func minutes(_ minutes: Int) -> String {
         Duration.seconds(max(0, minutes) * 60)
             .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
-    }
-
-    /// Short preset label: "5m", "25m".
-    static func preset(minutes: Int) -> String {
-        Duration.seconds(minutes * 60).formatted(.units(allowed: [.minutes], width: .narrow))
-    }
-
-    /// Symbol for a level reading. Derived here from the kind rather than read from the reading,
-    /// because a `LevelReading` does not know whether it is a volume or a brightness.
-    static func levelSymbol(_ kind: LevelKind, reading: LevelReading) -> String {
-        switch kind {
-        case .volume:
-            if reading.isMuted || reading.value <= 0 { return "speaker.slash.fill" }
-            if reading.value < 1.0 / 3.0 { return "speaker.wave.1.fill" }
-            if reading.value < 2.0 / 3.0 { return "speaker.wave.2.fill" }
-            return "speaker.wave.3.fill"
-        case .brightness:
-            return reading.value < 0.5 ? "sun.min.fill" : "sun.max.fill"
-        }
     }
 
     /// Battery symbol for a charge level. The charging variant only exists at full, which is how
@@ -153,7 +129,4 @@ nonisolated struct MeasureCache<Key: Hashable, Value> {
             }
         }
     }
-
-    var count: Int { values.count }
 }
-

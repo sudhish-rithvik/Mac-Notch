@@ -7,7 +7,7 @@
 #   Scripts/first-launch.sh clean     quits it and takes it away, with what macOS noted for it
 #
 # Another user account of the same Mac would not do: Accessibility and Input Monitoring are the whole Mac's.
-# The copy has a home of its own (no settings, history or agents of the user's), and sends no reports.
+# The copy has a home of its own (no settings, history or agents of the user's).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -48,9 +48,8 @@ INFO="$COPY/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string "$BUNDLE" "$INFO"
 plutil -replace CFBundleName -string "NotchIsland Test" "$INFO"
 plutil -replace CFBundleDisplayName -string "NotchIsland Test" "$INFO"
-# Its links would be taken for the app's; its reports for a user's.
+# Its links would be taken for the app's.
 plutil -remove CFBundleURLTypes "$INFO" 2>/dev/null || true
-plutil -remove NITelemetry "$INFO" 2>/dev/null || true
 # In the copy itself, not only at this start: macOS quits it and opens it again when Input Monitoring is switched on.
 plutil -insert LSEnvironment -json '{}' "$INFO" 2>/dev/null || true
 plutil -insert LSEnvironment.NI_FIRST_LAUNCH -string 1 "$INFO"

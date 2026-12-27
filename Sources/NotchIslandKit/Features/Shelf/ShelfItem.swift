@@ -36,16 +36,6 @@ nonisolated enum ShelfClearing: String, Sendable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
-        switch self {
-        case .never: String(localized: "Never")
-        case .afterDrag: String(localized: "After Dragging Out")
-        case .afterHour: String(localized: "After an Hour")
-        case .afterDay: String(localized: "After a Day")
-        case .afterWeek: String(localized: "After a Week")
-        }
-    }
-
     /// How long a file stays, for the timed choices.
     var lifetime: TimeInterval? {
         switch self {

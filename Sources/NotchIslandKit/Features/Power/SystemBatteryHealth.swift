@@ -42,8 +42,20 @@ nonisolated enum SystemBatteryHealth {
     }
 
     static func readFromSystem() -> Int? {
-        DiagnosticsProbes.run("/usr/sbin/system_profiler", ["SPPowerDataType", "-json", "-detailLevel", "mini"], timeout: 5)
-            .flatMap(parse)
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+        process.arguments = ["SPPowerDataType", "-json", "-detailLevel", "mini"]
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        process.qualityOfService = .background
+        guard (try? process.run()) != nil else { return nil }
+        // One that hangs is stopped.
+        let stop = DispatchWorkItem { process.terminate() }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5, execute: stop)
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        stop.cancel()
+        return process.terminationStatus == 0 ? parse(String(decoding: data, as: UTF8.self)) : nil
     }
 
     /// `sppower_battery_health_maximum_capacity` ("98%") from `system_profiler SPPowerDataType -json`.

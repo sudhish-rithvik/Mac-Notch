@@ -9,12 +9,8 @@ struct CalendarTile: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
-    @Environment(\.widgetDate) private var fixedDate
     /// Months from this one.
     @State private var offset: Int
-
-    /// Its place on the board, and its plate.
-    static let widget = IslandWidget(kind: .monthCalendar, frame: FixedIslandLayout.wholePage, options: [])
 
     init(size: CGSize, corners: RectangleCornerRadii, offset: Int = 0) {
         self.size = size
@@ -23,21 +19,15 @@ struct CalendarTile: View {
     }
 
     var body: some View {
-        let scale = WidgetZoom.scale(span: Self.widget.frame.size, size: size)
-        let laid = WidgetZoom.laidSize(span: Self.widget.frame.size, size: size)
-        Group {
-            if let fixedDate {
-                content(fixedDate)
-            } else {
-                PanelTimelineView(MidnightSchedule(calendar: calendar)) { content($0.date) }
-            }
-        }
+        let scale = WidgetZoom.scale(span: FixedIslandLayout.wholePage.size, size: size)
+        let laid = WidgetZoom.laidSize(span: FixedIslandLayout.wholePage.size, size: size)
+        PanelTimelineView(MidnightSchedule(calendar: calendar)) { content($0.date) }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(width: laid.width, height: laid.height)
         .scaleEffect(scale)
         .frame(width: max(size.width, 0), height: max(size.height, 0))
-        .background { WidgetSurface(widget: Self.widget, size: size, accent: nil, corners: corners) }
+        .background { WidgetSurface(corners: corners) }
         .whileShown {} stop: { offset = 0 }
     }
 
@@ -61,7 +51,7 @@ struct CalendarTile: View {
                     // Beside another month, that it is not a day of that one.
                     (offset == 0 ? Text(now, format: .dateTime.weekday(.wide)) : Text("Today"))
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(MonthGridView.accent)
+                        .foregroundStyle(Color.red)
                     Text(now, format: .dateTime.day())
                         .font(.system(size: 42, weight: .semibold, design: .rounded))
                 }
@@ -112,7 +102,7 @@ struct CalendarTile: View {
                                 .foregroundStyle(isToday || !grid.weekend.contains(column) ? .primary : .secondary)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .background {
-                                    if isToday { Capsule().fill(MonthGridView.accent).frame(width: max(row * 1.5, type * 2.2)).padding(.vertical, 0.5) }
+                                    if isToday { Capsule().fill(Color.red).frame(width: max(row * 1.5, type * 2.2)).padding(.vertical, 0.5) }
                                 }
                         }
                     }

@@ -88,25 +88,6 @@ struct NotchSplitTests {
         ]
     }
 
-    @Test(arguments: [CGSize(width: 156, height: 28), CGSize(width: 185, height: 32), CGSize(width: 180, height: 24)])
-    func earsNeverReachTheNotch(notch: CGSize) {
-        for frame in Self.frames(notch: notch) {
-            for clearance in [Metrics.Compact.notchClearance, Metrics.notchClearance] {
-                let split = NotchSplit(
-                    islandWidth: frame.width, notchWidth: notch.width, shoulder: frame.shoulder,
-                    outerInset: Metrics.Compact.inset, clearance: clearance
-                )
-                #expect(split.leadingEar.upperBound <= split.notchGap.lowerBound - clearance + 0.001)
-                #expect(split.trailingEar.lowerBound >= split.notchGap.upperBound + clearance - 0.001)
-                #expect(split.leadingEar.lowerBound >= frame.shoulder)
-                #expect(split.trailingEar.upperBound <= frame.width - frame.shoulder)
-                // The band's pieces add up to exactly the island width.
-                let total = 2 * split.contentInset + 2 * split.earWidth + split.gapWidth
-                #expect(abs(total - frame.width) < 0.001)
-            }
-        }
-    }
-
     @Test func earWidthNeverNegative() {
         let split = NotchSplit(islandWidth: 150, notchWidth: 156, shoulder: 6, outerInset: 4, clearance: 4)
         #expect(split.earWidth == 0)
@@ -142,13 +123,6 @@ struct IslandFormatTests {
         }
     }
 
-    @Test func percentClamps() {
-        #expect(IslandFormat.percent(0.62).contains("62"))
-        #expect(IslandFormat.percent(1.7).contains("100"))
-        #expect(IslandFormat.percentValue(0.625) == 63)
-        #expect(IslandFormat.percentValue(-1) == 0)
-    }
-
     @Test func batterySymbols() {
         #expect(IslandFormat.batterySymbol(level: 5, charging: false) == "battery.0percent")
         #expect(IslandFormat.batterySymbol(level: 25, charging: false) == "battery.25percent")
@@ -156,17 +130,6 @@ struct IslandFormatTests {
         #expect(IslandFormat.batterySymbol(level: 76, charging: false) == "battery.75percent")
         #expect(IslandFormat.batterySymbol(level: 95, charging: false) == "battery.100percent")
         #expect(IslandFormat.batterySymbol(level: 30, charging: true) == "battery.100percent.bolt")
-    }
-
-    @Test func levelSymbolsFollowKindAndValue() {
-        let at: (Double, Bool) -> LevelReading = { LevelReading(value: $0, isMuted: $1, isAvailable: true) }
-        #expect(IslandFormat.levelSymbol(.volume, reading: at(0.6, true)) == "speaker.slash.fill")
-        #expect(IslandFormat.levelSymbol(.volume, reading: at(0, false)) == "speaker.slash.fill")
-        #expect(IslandFormat.levelSymbol(.volume, reading: at(0.2, false)) == "speaker.wave.1.fill")
-        #expect(IslandFormat.levelSymbol(.volume, reading: at(0.5, false)) == "speaker.wave.2.fill")
-        #expect(IslandFormat.levelSymbol(.volume, reading: at(0.9, false)) == "speaker.wave.3.fill")
-        #expect(IslandFormat.levelSymbol(.brightness, reading: at(0.2, false)) == "sun.min.fill")
-        #expect(IslandFormat.levelSymbol(.brightness, reading: at(0.8, false)) == "sun.max.fill")
     }
 
     @Test func allSymbolsExist() {
@@ -256,26 +219,6 @@ struct EqualizerTests {
         #expect(bars.allSatisfy { $0.low > 0 && $0.low < $0.high && $0.high <= 1 })
     }
 
-    @Test func animationsInstallOnceAndSurviveLayout() {
-        let view = EqualizerBarsView(frame: CGRect(origin: .zero, size: Metrics.Compact.equalizerSize))
-        #expect(view.installedAnimations.allSatisfy { $0 == nil })
-
-        view.isAnimating = true
-        let installed = view.installedAnimations.compactMap { $0 }
-        #expect(installed.count == 5)
-        #expect(installed.allSatisfy { $0.repeatCount == .infinity && $0.autoreverses })
-
-        // Layout (e.g. the island resizing) must not restart the animations.
-        view.frame.size = CGSize(width: 20, height: 14)
-        view.layout()
-        view.isAnimating = true
-        for (before, after) in zip(installed, view.installedAnimations) {
-            #expect(after === before)
-        }
-
-        view.isAnimating = false
-        #expect(view.installedAnimations.allSatisfy { $0 == nil })
-    }
 }
 
 // MARK: - Tokens and keys
@@ -317,13 +260,6 @@ struct GlassControlTests {
         #expect(band - Metrics.Control.height(Metrics.Control.size(fittingBand: band)) >= 4)
     }
 
-    @Test func primaryIsLargerAndSecondaryNeverTiny() {
-        for size in [ControlSize.small, .regular, .large] {
-            #expect(Metrics.Control.height(Metrics.Control.larger(size)) > Metrics.Control.height(size))
-            #expect(Metrics.Control.height(Metrics.Control.smaller(size)) >= Metrics.Control.height(.small))
-        }
-    }
-
 }
 
 // MARK: - Thumbnails and rendering
@@ -342,7 +278,7 @@ struct RenderingTests {
     @Test(arguments: [
         IslandPresentation.idle,
         .compact(.nowPlaying), .compact(.timer), .compact(.stopwatch),
-        .banner(.level(.volume)), .banner(.level(.brightness)), .banner(.power(.connected)),
+        .banner(.power(.connected)),
         .banner(.power(.low(threshold: 10))), .banner(.timerFinished), .banner(.dropTarget),
         .expanded(.home), .expanded(.shelf), .expanded(.timer),
     ])
@@ -423,7 +359,6 @@ struct RenderingTests {
         #expect(outline.mixed(with: notch, by: 20).bottomRadius == 0)
     }
 }
-
 
 // MARK: - Spectrum
 

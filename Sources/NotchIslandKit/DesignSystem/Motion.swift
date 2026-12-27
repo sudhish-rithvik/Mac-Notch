@@ -10,18 +10,6 @@ nonisolated enum Motion {
     /// The default length: the open spring's own duration.
     static let defaultDuration: Double = 0.4
 
-    /// Opening overshoots slightly (about 2 %), so the panel lands the way the
-    /// hardware island does.
-    static func openSpring(duration: Double = defaultDuration) -> Spring {
-        Spring(duration: duration, bounce: 0.22)
-    }
-
-    /// No bounce on exit: a bounce while leaving reads as indecision. Same length as the open, so
-    /// closing is the opening played backwards into the notch.
-    static func closeSpring(duration: Double = defaultDuration) -> Spring {
-        Spring(duration: duration, bounce: 0.0)
-    }
-
     /// Out of the notch, as the iPhone's island opens (measured on a video of Music's, Dec 10): a
     /// livelier spring, about 4 % over, its overshoot drawn (`IslandOutlineMotion`), the widgets
     /// growing with it (`IslandRevealMotion`).
@@ -31,17 +19,6 @@ nonisolated enum Motion {
         return Spring(duration: duration, bounce: tried == .standard
                       ? openBounce(level: bounceLevel, overshootScale: overshootScale) : tried.bounce ?? standardOpenBounce)
     }
-
-    /// The volume and brightness banners' way out (asked for, Dec 14: "szép pattogós", following
-    /// Bounce): the open's spring, overshooting `levelOvershootScale` times as far. An overshoot is
-    /// a share of the move, and a banner moves about a third as far as the panel: with the panel's
-    /// share its bounce was a point or two, not seen. This way it passes its size by about as many
-    /// points as the panel does, swings back once, and still none at Bounce 0 %.
-    static func levelOpenSpring(duration: Double = defaultDuration, bounceLevel: Double = openBounceLevel) -> Spring {
-        notchOpenSpring(duration: duration, bounceLevel: bounceLevel, overshootScale: levelOvershootScale)
-    }
-
-    static let levelOvershootScale: Double = 2.5
 
     /// The open's bounce as chosen (Settings ▸ General ▸ Bounce), 0…1: `defaultBounceLevel` is the
     /// bounce measured on the iPhone's island (0.28, about 4 % over), 0 none at all, 1 an overshoot
@@ -92,11 +69,6 @@ nonisolated enum Motion {
 
     /// macOS's volume and AirPods cards' own pace (see `spring(from:to:)`).
     static let systemCardSpring = Spring(duration: 0.35, bounce: 0)
-
-    /// Built when asked for: the open's bounce is a setting.
-    static var open: Animation { .lean(notchOpenSpring()) }
-    static let close: Animation = .lean(notchCloseSpring())
-    static let morph: Animation = .lean(morphSpring())
     /// Content swaps that keep the island's size (switching expanded pages). `.smooth` is a spring
     /// without bounce.
     static let content: Animation = .lean(Spring(duration: 0.24, bounce: 0))
@@ -133,17 +105,6 @@ nonisolated enum Motion {
         case (false, true): return notchOpenSpring(duration: duration)
         case (true, false): return notchCloseSpring(duration: duration)
         case (true, true):
-            // The assistant grows out of the open panel, and shrinks back to it.
-            if to.isAssistant, !from.isAssistant { return notchOpenSpring(duration: duration) }
-            if from.isAssistant, !to.isAssistant { return notchCloseSpring(duration: duration) }
-            // Settings grows out of the open panel too, and shrinks back to it.
-            if to.isSettings, !from.isSettings { return notchOpenSpring(duration: duration) }
-            if from.isSettings, !to.isSettings { return notchCloseSpring(duration: duration) }
-            // The assistant's field growing into its list and back: the open and close springs,
-            // shortened like a morph, since only the bottom edge moves.
-            if case .assistant(let a) = from, case .assistant(let b) = to, a != b {
-                return b > a ? openSpring(duration: duration * 0.7) : closeSpring(duration: duration * 0.7)
-            }
             return nil
         case (false, false):
             // Onto macOS's own card and off it: its pace, without a bounce (it grows from ~93 % to
@@ -152,10 +113,6 @@ nonisolated enum Motion {
             if IslandLayout.liesOnSystemCard(to) || IslandLayout.liesOnSystemCard(from) {
                 return systemCardSpring
             }
-            // A volume or brightness banner comes in with a livelier bounce (`levelOpenSpring`), out
-            // of the notch or out of a pill (Now Playing's, say), and leaves as the panel closes.
-            if to.isLevelBanner, !from.isLevelBanner { return levelOpenSpring(duration: duration) }
-            if from.isLevelBanner, !to.isLevelBanner { return notchCloseSpring(duration: duration) }
             // Every pill and banner comes out of the notch and goes back into it as the panel does.
             switch IslandPresentation.notchGrowth(from: from, to: to) {
             case true?: return notchOpenSpring(duration: duration)
@@ -177,7 +134,7 @@ nonisolated enum Motion {
     /// destination is glass: held at Settings' outline, it lensed the whole screen under a black
     /// page until the outline landed (seen on video, v0.4.5), so that way it follows the outline too.
     static func surfaceFollowsOutline(from: IslandPresentation, to: IslandPresentation, style: IslandGlassStyle) -> Bool {
-        from.isOpen && to.isOpen && !to.isSettings && style.hasGlassSurface
+        from.isOpen && to.isOpen && style.hasGlassSurface
     }
 
     /// The content's own swap while the render server moves the outline (`IslandOutlineMotion`):
@@ -316,10 +273,6 @@ nonisolated enum OpenCurve: String, CaseIterable, Sendable {
         case .easeInOut: (0.65, 0, 0.35, 1)
         default: nil
         }
-    }
-
-    var timingFunction: CAMediaTimingFunction? {
-        controlPoints.map { CAMediaTimingFunction(controlPoints: Float($0.0), Float($0.1), Float($0.2), Float($0.3)) }
     }
 
     /// `drip`: how long the height waits for the width.

@@ -5,11 +5,10 @@ import Testing
 
 /// A widget on a board that has no room for a moment.
 @MainActor @Suite(.serialized) struct ZoomedWidgetTests {
-    /// Scaled to nothing, the Timer's ruler (a scroll view) was asked for its size in pixels and AppKit ended the app, as over
-    /// What's New's pictures (`WhatsNewPicturesTests`).
+    /// Scaled to nothing, the Timer's ruler (a scroll view) was asked for its size in pixels and AppKit ended the app, as it was seen to.
     @Test func theTimerLivesThroughABoardWithNoRoom() async throws {
         let model = AppModel(), room = Room()
-        let widget = IslandWidget(kind: .timer, frame: GridRect(column: 0, row: 0, width: 5, height: 2), options: IslandWidgetKind.timer.defaultOptions)
+        let widget = FixedIslandLayout.timer.widgets[0]
         let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let host = NSHostingView(rootView: Stage(room: room, widget: widget).environment(model))

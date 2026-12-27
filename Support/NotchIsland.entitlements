@@ -9,17 +9,8 @@
 	<!-- Apple Events to Music and Spotify (Now Playing without the adapter). -->
 	<key>com.apple.security.automation.apple-events</key>
 	<true/>
-	<!-- The Camera widget's live picture (needed once the hardened runtime is on). -->
-	<key>com.apple.security.device.camera</key>
-	<true/>
 	<!-- Voice to Text's microphone. -->
 	<key>com.apple.security.device.audio-input</key>
-	<true/>
-	<!-- Spotlight's People & Calendar: contacts found by name. -->
-	<key>com.apple.security.personal-information.addressbook</key>
-	<true/>
-	<!-- The photos Siri finds for Spotlight, shown in the island. -->
-	<key>com.apple.security.personal-information.photos-library</key>
 	<true/>
 </dict>
 </plist>

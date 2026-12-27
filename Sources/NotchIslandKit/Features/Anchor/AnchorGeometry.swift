@@ -36,14 +36,6 @@ nonisolated struct AnchorSizePreference: Codable, Sendable, Equatable {
     static let widthRange: ClosedRange<Double> = 240...1600
     static let heightRange: ClosedRange<Double> = 160...1200
 
-    var isAutomatic: Bool { choice == .automatic }
-
-    /// What Settings shows as picked.
-    var choice: AnchorSizePreset {
-        if let preset, preset != .custom { return preset }
-        return width == nil && height == nil ? .automatic : .custom
-    }
-
     /// On `screen`: the set size, clamped to what the screen leaves under the menu bar.
     func size(on screen: AnchorScreen) -> CGSize {
         if let preset, let size = preset.size(on: screen) { return size }
@@ -71,9 +63,6 @@ nonisolated enum AnchorSizePreset: String, Codable, Sendable, CaseIterable, Iden
 
     var id: Self { self }
 
-    /// What Settings offers.
-    static let named: [AnchorSizePreset] = [.small, .medium, .large, .tall, .wide]
-
     /// Width and height as parts of the screen's (nil: automatic, custom).
     var fractions: (width: CGFloat, height: CGFloat)? {
         switch self {
@@ -91,93 +80,6 @@ nonisolated enum AnchorSizePreset: String, Codable, Sendable, CaseIterable, Iden
         let widths = AnchorSizePreference.widths(on: screen), heights = AnchorSizePreference.heights(on: screen)
         return CGSize(width: min(max((screen.frame.width * fractions.width).rounded(), widths.lowerBound), widths.upperBound),
                       height: min(max((screen.frame.height * fractions.height).rounded(), heights.lowerBound), heights.upperBound))
-    }
-}
-
-/// How high the live copy's picture is on its stage. The name and Release are beside the notch either way.
-nonisolated enum AnchorBarPlacement: String, Codable, Sendable, CaseIterable, Identifiable {
-    /// The picture exactly over the real window, the menu bar's band above it black.
-    case menuBar
-    /// Raised by the tab at its top (`AnchorStageLayout.barHeight`), a slim black bar under it.
-    case belowWindow
-
-    var id: Self { self }
-}
-
-/// The live copy's window at the top of the screen (`AnchorMirror`) on an island-black stage with
-/// the island's shoulders at the top.
-///
-/// The real window always stays a menu bar lower than the screen's top (macOS keeps it under the
-/// bar), so whatever the stage shows, it must cover the real window down to its bottom edge:
-/// - Raised (`belowWindow`): the picture as high as the slim bar (`barHeight`) under it allows.
-/// - Not raised (`menuBar`): the picture exactly over the real window and the menu bar's band above
-///   it black. No bar under the window: nothing of the stage or the app is below the window's own
-///   bottom edge.
-nonisolated struct AnchorStageLayout: Sendable, Equatable {
-    /// The stage, in global coordinates (y down).
-    var frame: CGRect
-    /// The window's picture in the stage (top-left origin).
-    var copy: CGRect
-    /// The bar under it (zero height beside the notch).
-    var chin: CGRect
-    var shoulder: CGFloat
-    var bottomRadius: CGFloat
-    /// How far below the picture the real window is: a click is sent this much lower.
-    var offset: CGFloat
-
-    static let shoulder: CGFloat = 10
-    static let bottomRadius: CGFloat = 22
-    /// The bar under the raised window: how far the tab at the window's top takes it up.
-    static let barHeight: CGFloat = 22
-
-    init(screen: AnchorScreen, rest: CGRect, placement: AnchorBarPlacement = .belowWindow) {
-        shoulder = Self.shoulder
-        bottomRadius = Self.bottomRadius
-        let band = max(0, rest.minY - screen.frame.minY)
-        let bar = placement == .belowWindow ? Self.barHeight : 0
-        let top = max(0, band - bar)
-        offset = band - top
-        frame = CGRect(x: rest.minX - shoulder, y: screen.frame.minY, width: rest.width + 2 * shoulder,
-                       height: top + rest.height + bar)
-        copy = CGRect(x: shoulder, y: top, width: rest.width, height: rest.height)
-        chin = CGRect(x: shoulder, y: top + rest.height, width: rest.width, height: bar)
-    }
-
-    /// How far from the window's top edge the pointer brings up the tab at its top.
-    static let raiseEdgeReach: CGFloat = 2
-
-    /// `point` (in the stage) on the window's very top edge, beside the notch.
-    func isOnRaiseEdge(_ point: CGPoint, notch: CGRect) -> Bool {
-        abs(point.y - copy.minY) <= Self.raiseEdgeReach && point.x >= copy.minX && point.x <= copy.maxX
-            && (point.x < notch.minX || point.x > notch.maxX)
-    }
-
-    /// The picture on the way up, `raise` above where it is not raised (the stage is the same).
-    func copy(raisedBy raise: CGFloat) -> CGRect {
-        let highest = min(Self.barHeight, copy.minY + offset)
-        return CGRect(x: copy.minX, y: copy.minY + offset - min(max(raise, 0), highest), width: copy.width, height: copy.height)
-    }
-
-    /// Above the picture: the menu bar's band beside the notch.
-    var band: CGFloat { copy.minY }
-
-    /// A point on the picture (global) where the real window has it.
-    func forwarded(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x, y: point.y + offset) }
-
-    /// A point on the picture (global) in the real window's own coordinates (top-left origin).
-    func inWindow(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x - frame.minX - copy.minX, y: point.y - frame.minY - copy.minY) }
-
-    /// The picture in global coordinates.
-    var copyInScreen: CGRect { copy.offsetBy(dx: frame.minX, dy: frame.minY) }
-
-    /// The least of another window of the app over the stage that makes it step aside: a sheet or a
-    /// dialog, not a tooltip, a tab's drag image or a toolbar helper (those are seen through it).
-    static let overlaySize = CGSize(width: 120, height: 60)
-
-    /// Another window of the app, in front of the held one, covers enough of the stage to be used.
-    func isOverlaid(by window: CGRect) -> Bool {
-        let common = window.intersection(frame)
-        return !common.isNull && common.width >= Self.overlaySize.width && common.height >= Self.overlaySize.height
     }
 }
 
@@ -255,8 +157,6 @@ nonisolated struct AnchorMemory: Codable, Sendable, Equatable {
         var tuck: Double = 0
         /// The highest tuck the app accepted; nil until one was refused.
         var tuckLimit: Double?
-
-        var size: CGSize { CGSize(width: width, height: height) }
     }
 
     static let key = "ni2.anchor.memory"
@@ -361,43 +261,5 @@ nonisolated struct WindowDragLatch: Sendable, Equatable {
     mutating func mouseUp() -> Bool {
         defer { phase = .idle }
         return phase == .dragging
-    }
-}
-
-/// Whether other windows lie over the anchored one, with a hysteresis so an edge grazing it does
-/// not flip the answer back and forth.
-nonisolated struct CoverState: Sendable, Equatable {
-    static let coveredAbove = 0.04
-    static let uncoveredBelow = 0.01
-
-    private(set) var isCovered = false
-
-    /// Takes the share of the window's area under other windows; true when the answer changed.
-    mutating func update(share: Double) -> Bool {
-        let next = isCovered ? share >= Self.uncoveredBelow : share > Self.coveredAbove
-        defer { isCovered = next }
-        return next != isCovered
-    }
-
-    mutating func reset() { isCovered = false }
-
-    /// The share of `window` under `above` (the windows in front of it): exact for rectangles that
-    /// may overlap each other, by sweeping the distinct edges.
-    static func share(of window: CGRect, under above: [CGRect]) -> Double {
-        guard window.width > 0, window.height > 0 else { return 0 }
-        let parts = above.map { $0.intersection(window) }.filter { !$0.isNull && $0.width > 0 && $0.height > 0 }
-        guard !parts.isEmpty else { return 0 }
-        let xs = Array(Set(parts.flatMap { [$0.minX, $0.maxX] })).sorted()
-        var covered: CGFloat = 0
-        for (left, right) in zip(xs, xs.dropFirst()) {
-            let spans = parts.filter { $0.minX <= left && $0.maxX >= right }.map { ($0.minY, $0.maxY) }.sorted { $0.0 < $1.0 }
-            var height: CGFloat = 0
-            var end = -CGFloat.greatestFiniteMagnitude
-            for (top, bottom) in spans {
-                if top > end { height += bottom - top; end = bottom } else if bottom > end { height += bottom - end; end = bottom }
-            }
-            covered += height * (right - left)
-        }
-        return Double(covered / (window.width * window.height))
     }
 }

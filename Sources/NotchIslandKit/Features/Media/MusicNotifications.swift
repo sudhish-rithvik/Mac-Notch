@@ -9,12 +9,16 @@ import Foundation
 /// restores the user's own choice at the next quiet → loud change.
 @MainActor
 final class MusicNotifications {
-    private static let domain = "com.apple.Music" as CFString
-    private static let key = "userWantsPlaybackNotifications" as CFString
-    /// What Music had before we turned it off: true, false, or absent ("unset", Music's default: on).
-    private static let savedKey = "ni2.musicNotifications.saved"
+    /// Music's settings are read and written off the main thread: macOS may first ask whether the app may (seen: the launch stood
+    /// still until its question was answered).
+    private nonisolated static let queue = DispatchQueue(label: "ni.music-notifications", qos: .utility)
 
-    private let defaults: UserDefaults
+    private nonisolated static var domain: CFString { "com.apple.Music" as CFString }
+    private nonisolated static var key: CFString { "userWantsPlaybackNotifications" as CFString }
+    /// What Music had before we turned it off: true, false, or absent ("unset", Music's default: on).
+    private nonisolated static let savedKey = "ni2.musicNotifications.saved"
+
+    private nonisolated(unsafe) let defaults: UserDefaults
     private var applied: Bool?
 
     init(defaults: UserDefaults = .standard) {
@@ -25,10 +29,18 @@ final class MusicNotifications {
     func apply(quiet: Bool) {
         guard applied != quiet else { return }
         applied = quiet
-        if quiet { silence() } else { restore() }
+        Self.queue.async { [self] in if quiet { silence() } else { restore() } }
     }
 
-    private func silence() {
+    /// The app quits: Music has its own setting back first (within a second).
+    func stop() {
+        apply(quiet: false)
+        let done = DispatchSemaphore(value: 0)
+        Self.queue.async { done.signal() }
+        _ = done.wait(timeout: .now() + 1)
+    }
+
+    private nonisolated func silence() {
         if defaults.object(forKey: Self.savedKey) == nil {
             let current = CFPreferencesCopyAppValue(Self.key, Self.domain) as? Bool
             defaults.set(current.map { $0 ? "true" : "false" } ?? "unset", forKey: Self.savedKey)
@@ -37,7 +49,7 @@ final class MusicNotifications {
         Log.media.notice("Music song notification off")
     }
 
-    private func restore() {
+    private nonisolated func restore() {
         guard let saved = defaults.string(forKey: Self.savedKey) else { return }
         switch saved {
         case "true": write(true)
@@ -48,7 +60,7 @@ final class MusicNotifications {
         Log.media.notice("Music song notification restored (\(saved, privacy: .public))")
     }
 
-    private func write(_ value: Bool?) {
+    private nonisolated func write(_ value: Bool?) {
         CFPreferencesSetAppValue(Self.key, value.map { $0 as CFBoolean } ?? nil, Self.domain)
         CFPreferencesAppSynchronize(Self.domain)
     }

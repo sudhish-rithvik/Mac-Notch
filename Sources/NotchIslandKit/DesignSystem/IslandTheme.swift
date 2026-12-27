@@ -12,26 +12,6 @@ nonisolated struct IslandTheme: Codable, Equatable, Sendable {
 
         var id: String { rawValue }
 
-        var title: String {
-            switch self {
-            case .white: "White"
-            case .blue: "Blue"
-            case .indigo: "Indigo"
-            case .purple: "Purple"
-            case .pink: "Pink"
-            case .red: "Red"
-            case .orange: "Orange"
-            case .yellow: "Yellow"
-            case .lime: "Lime"
-            case .green: "Green"
-            case .mint: "Mint"
-            case .teal: "Teal"
-            case .brown: "Brown"
-            case .graphite: "Graphite"
-            case .custom: "Mix"
-            }
-        }
-
         /// The system's own colours, so each looks right in the dark island.
         var color: RGB? {
             switch self {
@@ -123,10 +103,4 @@ nonisolated struct IslandTheme: Codable, Equatable, Sendable {
 extension Color {
     /// The island's accent: the theme's colour (in place of the system's `accentColor`).
     @MainActor static var islandAccent: Color { IslandThemeStore.shared.theme.color }
-
-    /// Text and symbols on a fill of the accent: black on a light accent (the white theme), white
-    /// on the others.
-    @MainActor static var onIslandAccent: Color {
-        IslandTheme.RGB(IslandThemeStore.shared.theme.color).isLight ? .black : .white
-    }
 }

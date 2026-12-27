@@ -59,12 +59,6 @@ nonisolated struct ActivitySignals: Sendable, Equatable {
     /// `isSuspended` (the battery history marks sleep, wake and the displays going off and on).
     @ObservationIgnored var onEdge: ((ActivitySignals.Edge) -> Void)?
 
-    /// Why it is (or is not) suspended, for diagnostics.
-    var diagnosticsSignals: String { String(describing: signals) }
-
-    /// Locked, its screen on or not.
-    var isLocked: Bool { signals.screenLocked }
-
     @ObservationIgnored private var signals = ActivitySignals()
     @ObservationIgnored private let tokens = NotificationTokens()
     @ObservationIgnored private var lockRelays: [DistributedNotificationRelay] = []

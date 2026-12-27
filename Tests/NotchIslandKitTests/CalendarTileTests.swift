@@ -22,19 +22,4 @@ struct CalendarTileTests {
 
 /// The calendar page in a month of six weeks and one of five: `NI_INSPECT=<folder> Scripts/test.sh --filter CalendarPictures` to look at it.
 @MainActor struct CalendarPictures {
-    @Test(arguments: [0, 2]) func page(_ offset: Int) throws {
-        let size = CGSize(width: 620, height: 170), model = AppModel()
-        let view = CalendarTile(size: size, corners: RectangleCornerRadii(topLeading: 22, bottomLeading: 22, bottomTrailing: 22, topTrailing: 22), offset: offset)
-            .background(.white.opacity(0.08), in: .rect(cornerRadius: 22))
-            .padding(12).background(.black).foregroundStyle(.white)
-            .environment(model).environment(\.widgetRenderMode, .canvas).environment(\.colorScheme, .dark)
-            .environment(\.widgetDate, Date(timeIntervalSince1970: 1_798_372_800)).environment(\.locale, Locale(identifier: "en_US"))
-        let host = NSHostingView(rootView: view)
-        host.frame = CGRect(origin: .zero, size: host.fittingSize)
-        host.layoutSubtreeIfNeeded()
-        let picture = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: picture)
-        guard let folder = ProcessInfo.processInfo.environment["NI_INSPECT"] else { return }
-        try picture.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appending(path: "calendar-\(offset).png"))
-    }
 }

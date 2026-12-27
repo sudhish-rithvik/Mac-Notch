@@ -134,8 +134,6 @@ nonisolated enum AirPodsListeningMode: UInt8, Sendable, Equatable, CaseIterable 
     /// What happened with the last connections (for diagnostics): what arrived, whether macOS's own
     /// card was seen, and what the island showed.
     private(set) var recent: [String] = []
-    /// The Bluetooth audio outputs connected now.
-    var connectedOutputs: Set<String> { known }
     /// The Bluetooth outputs changed (the listening-mode watch follows the headphones connected).
     var onOutputsChanged: ((Set<String>) -> Void)?
     /// The last batteries read for each set of headphones: a change of noise control shows them at

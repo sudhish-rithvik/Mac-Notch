@@ -85,89 +85,6 @@ import Testing
 @Suite struct AnchorStageTests {
     let screen = AnchorScreen(frame: CGRect(x: 0, y: 0, width: 1280, height: 832), band: 29, notch: CGSize(width: 156, height: 28))
 
-    @Test func underTheWindowASlimBarAndThePictureAsHighAsItAllows() {
-        let rest = AnchorGeometry.restFrame(screen, size: CGSize(width: 620, height: 433))
-        let layout = AnchorStageLayout(screen: screen, rest: rest, placement: .belowWindow)
-        // The bar is 22 pt, the picture 7 pt below the screen's top (29 − 22).
-        #expect(layout.offset == 22)
-        #expect(layout.frame == CGRect(x: 320, y: 0, width: 640, height: 462))
-        #expect(layout.copy == CGRect(x: 10, y: 7, width: 620, height: 433))
-        #expect(layout.chin == CGRect(x: 10, y: 440, width: 620, height: 22))
-        #expect(layout.copyInScreen == CGRect(x: 330, y: 7, width: 620, height: 433))
-        // The stage's bottom is where the real window ends: none of it shows under the stage.
-        #expect(layout.frame.maxY == rest.maxY)
-        // A second display, placed higher: the stage starts at its own top.
-        let other = AnchorScreen(frame: CGRect(x: 1280, y: -200, width: 1920, height: 1080), band: 25, notch: CGSize(width: 180, height: 25))
-        let high = AnchorStageLayout(screen: other, rest: AnchorGeometry.restFrame(other, size: CGSize(width: 800, height: 500)))
-        #expect(high.frame.minY == -200 && high.offset == 22 && high.copy.minY == 3)
-    }
-
-    /// Only the window's very top edge beside the notch brings the tab up.
-    @Test func theRaiseEdgeIsTheWindowsTopBesideTheNotch() {
-        let rest = AnchorGeometry.restFrame(screen, size: CGSize(width: 620, height: 433))
-        let stage = AnchorStageLayout(screen: screen, rest: rest, placement: .menuBar)
-        let top = stage.copy.minY
-        let notch = CGRect(x: stage.frame.width / 2 - 50, y: 0, width: 100, height: top)
-        let beside = stage.copy.minX + 10
-        #expect(stage.isOnRaiseEdge(CGPoint(x: beside, y: top), notch: notch))
-        #expect(stage.isOnRaiseEdge(CGPoint(x: beside, y: top + AnchorStageLayout.raiseEdgeReach), notch: notch))
-        #expect(!stage.isOnRaiseEdge(CGPoint(x: beside, y: top + AnchorStageLayout.raiseEdgeReach + 1), notch: notch))
-        #expect(!stage.isOnRaiseEdge(CGPoint(x: notch.midX, y: top), notch: notch))
-        #expect(!stage.isOnRaiseEdge(CGPoint(x: stage.copy.minX - 1, y: top), notch: notch))
-    }
-
-    /// The tab at the window's top moves the picture; the stage stays exactly where it is.
-    @Test func raisingMovesOnlyThePicture() {
-        let rest = AnchorGeometry.restFrame(screen, size: CGSize(width: 620, height: 433))
-        let low = AnchorStageLayout(screen: screen, rest: rest, placement: .menuBar)
-        let high = AnchorStageLayout(screen: screen, rest: rest, placement: .belowWindow)
-        #expect(low.frame == high.frame)
-        #expect(low.copy(raisedBy: 0) == low.copy && low.copy(raisedBy: 22) == high.copy)
-        #expect(low.copy(raisedBy: 100) == high.copy)
-        #expect(low.copy(raisedBy: -5) == low.copy)
-    }
-
-    @Test func besideTheNotchNothingIsBelowTheWindow() {
-        let rest = AnchorGeometry.restFrame(screen, size: CGSize(width: 620, height: 433))
-        let layout = AnchorStageLayout(screen: screen, rest: rest, placement: .menuBar)
-        // The picture lies exactly over the real window; the band above it holds the name and Release.
-        #expect(layout.offset == 0)
-        #expect(layout.band == 29)
-        #expect(layout.copyInScreen == rest)
-        #expect(layout.chin.height == 0)
-        #expect(layout.frame.maxY == rest.maxY)
-    }
-
-    @Test func aPointOnThePictureIsSentWhereTheWindowHasIt() {
-        let layout = AnchorStageLayout(screen: screen, rest: AnchorGeometry.restFrame(screen, size: CGSize(width: 620, height: 433)))
-        // The picture's top-left is the window's.
-        #expect(layout.forwarded(CGPoint(x: 330, y: 7)) == CGPoint(x: 330, y: 29))
-        #expect(layout.inWindow(CGPoint(x: 330, y: 7)) == .zero)
-        #expect(layout.forwarded(CGPoint(x: 560, y: 128)) == CGPoint(x: 560, y: 150))
-        #expect(layout.inWindow(CGPoint(x: 560, y: 128)) == CGPoint(x: 230, y: 121))
-    }
-
-    @Test func onlyADialogSizedWindowOfTheAppMovesTheStageAside() {
-        let layout = AnchorStageLayout(screen: screen, rest: AnchorGeometry.restFrame(screen, size: CGSize(width: 620, height: 433)))
-        // TextEdit's 66×20 helper window, a tooltip: seen through.
-        #expect(!layout.isOverlaid(by: CGRect(x: 336, y: 35, width: 66, height: 20)))
-        // A sheet.
-        #expect(layout.isOverlaid(by: CGRect(x: 400, y: 60, width: 460, height: 220)))
-        // A large window only touching the stage's edge.
-        #expect(!layout.isOverlaid(by: CGRect(x: 900, y: 100, width: 500, height: 500)))
-        #expect(!layout.isOverlaid(by: CGRect(x: 0, y: 600, width: 1280, height: 200)))
-    }
-
-    @Test func theSetSizeIsKeptWithinTheScreen() {
-        #expect(AnchorSizePreference().isAutomatic)
-        #expect(AnchorSizePreference().size(on: screen) == AnchorGeometry.defaultSize(screen))
-        #expect(AnchorSizePreference(width: 800, height: 500).size(on: screen) == CGSize(width: 800, height: 500))
-        // Taller than the screen leaves under the menu bar, wider than the screen: cut to fit.
-        #expect(AnchorSizePreference(width: 1600, height: 1200).size(on: screen) == CGSize(width: 1280, height: 774))
-        // Only the width set: the height is automatic.
-        #expect(AnchorSizePreference(width: 900).size(on: screen) == CGSize(width: 900, height: 433))
-    }
-
     @Test func namedSizesFollowTheScreenWithinWhatCanBeSet() {
         let sizes = AnchorSizePreset.allCases.map { $0.size(on: screen) }
         #expect(sizes == [nil, CGSize(width: 461, height: 300), CGSize(width: 640, height: 458), CGSize(width: 794, height: 566),
@@ -181,42 +98,9 @@ import Testing
         #expect(AnchorSizePreference.widths(on: screen) == 240...1280)
     }
 
-    @Test func thePickIsAutomaticNamedOrCustom() {
-        #expect(AnchorSizePreference().choice == .automatic)
-        let large = AnchorSizePreference(preset: .large)
-        #expect(large.choice == .large && !large.isAutomatic)
-        #expect(large.size(on: screen) == CGSize(width: 794, height: 566))
-        #expect(AnchorSizePreference(width: 800, height: 500).choice == .custom)
-        // Custom with nothing set by hand is automatic.
-        #expect(AnchorSizePreference(preset: .custom).choice == .automatic)
-    }
-
-    @Test func theSetSizeRoundTripsAndOldValuesStayAutomatic() throws {
-        let size = AnchorSizePreference(width: 812, height: 520)
-        let data = try JSONEncoder().encode(size)
-        #expect(try JSONDecoder().decode(AnchorSizePreference.self, from: data) == size)
-        #expect(try JSONDecoder().decode(AnchorSizePreference.self, from: Data("{}".utf8)).isAutomatic)
-        let named = AnchorSizePreference(preset: .tall)
-        #expect(try JSONDecoder().decode(AnchorSizePreference.self, from: JSONEncoder().encode(named)) == named)
-        // 0.6.1's first builds kept only a width and a height: a size set by hand.
-        #expect(try JSONDecoder().decode(AnchorSizePreference.self, from: Data(#"{"width":461,"height":300}"#.utf8)).choice == .custom)
-    }
 }
 
 @Suite struct AnchorMemoryTests {
-    @Test func remembersPerAppAndDropsTheOldest() {
-        var memory = AnchorMemory()
-        for index in 0..<(AnchorMemory.capacity + 3) {
-            memory.remember(.init(width: 600 + Double(index), height: 400), for: "app.\(index)")
-        }
-        #expect(memory["app.0"] == nil && memory["app.2"] == nil)
-        #expect(memory["app.3"]?.width == 603)
-        // Used again, an app moves to the newest end.
-        memory.remember(.init(width: 700, height: 500, tuck: 6, tuckLimit: 6), for: "app.3")
-        memory.remember(.init(width: 1, height: 1), for: "new")
-        #expect(memory["app.3"]?.size == CGSize(width: 700, height: 500))
-        #expect(memory["app.4"] == nil)
-    }
 
     @Test func roundTripsThroughDefaults() throws {
         let defaults = try #require(UserDefaults(suiteName: "anchor.memory.\(UUID().uuidString)"))
@@ -312,44 +196,12 @@ import Testing
 @Suite struct CoverStateTests {
     let window = CGRect(x: 100, y: 100, width: 400, height: 200)
 
-    @Test func shareCountsOverlapsOnce() {
-        #expect(CoverState.share(of: window, under: []) == 0)
-        #expect(CoverState.share(of: window, under: [CGRect(x: 0, y: 0, width: 50, height: 50)]) == 0)
-        #expect(abs(CoverState.share(of: window, under: [CGRect(x: 0, y: 0, width: 300, height: 200)]) - 0.25) < 1e-9)
-        // Two windows over the same quarter are still a quarter.
-        let twice = [CGRect(x: 0, y: 0, width: 300, height: 200), CGRect(x: 50, y: 50, width: 250, height: 150)]
-        #expect(abs(CoverState.share(of: window, under: twice) - 0.25) < 1e-9)
-        // Side by side they add up.
-        let apart = [CGRect(x: 100, y: 100, width: 100, height: 200), CGRect(x: 400, y: 100, width: 100, height: 200)]
-        #expect(abs(CoverState.share(of: window, under: apart) - 0.5) < 1e-9)
-        #expect(CoverState.share(of: window, under: [window.insetBy(dx: -10, dy: -10)]) == 1)
-        #expect(CoverState.share(of: .zero, under: [window]) == 0)
-    }
-
-    @Test func coveredAboveFourPercentUncoveredBelowOne() {
-        var state = CoverState()
-        let r13 = state.update(share: 0.03)
-        #expect(!r13)
-        #expect(!state.isCovered)
-        let r14 = state.update(share: 0.05)
-        #expect(r14)
-        #expect(state.isCovered)
-        // Between the two thresholds it stays as it is.
-        let r15 = state.update(share: 0.02)
-        #expect(!r15)
-        #expect(state.isCovered)
-        let r16 = state.update(share: 0.005)
-        #expect(r16)
-        #expect(!state.isCovered)
-        let r17 = state.update(share: 0.02)
-        #expect(!r17)
-    }
 }
 
 @Suite struct AnchorFeatureStateTests {
     private func state(enabled: Bool = true, trusted: Bool = true, drag: Bool = true, paused: Bool = false,
                        away: Bool = false, suspended: Bool = false) -> FeatureState {
-        FeatureState(showNowPlaying: false, showLevelHUD: false, replaceSystemHUD: false, accessibilityTrusted: trusted, shelfEnabled: false,
+        FeatureState(showNowPlaying: false, accessibilityTrusted: trusted, shelfEnabled: false,
                      suspended: suspended, anchorEnabled: enabled, anchorByDrag: drag, anchorPaused: paused,
                      anchorAway: away)
     }
@@ -398,11 +250,6 @@ import Testing
 }
 
 @Suite struct AppInfoEnergyTests {
-    /// What the ⓘ page says: about 25 J a day, about a hundredth of a percent of the battery.
-    @Test func anAverageDayIsNextToNothing() {
-        #expect(abs(AppInfoEnergy.totalJoules - 24.9) < 0.1)
-        #expect(abs(AppInfoEnergy.batteryShare * 100 - 0.013) < 0.001)
-    }
 
     @Test func theNowPlayingPillMovesOnlyItsOwnEars() {
         let notch = CGSize(width: 180, height: 32)
@@ -422,9 +269,4 @@ import Testing
         #expect(split.earWidth + Metrics.Compact.notchClearance >= narrow.notch.height - 2 * Metrics.Compact.inset)
     }
 
-    @Test func theAppInfoPageIsNeverStoredOrPicked() {
-        #expect(!ExpandedPage.allCases.contains(.appInfo) && !ExpandedPage.appInfo.isBoard)
-        #expect(ExpandedPage(rawValue: "appInfo") == nil)
-        #expect(AppCommand.parse(URL(string: "notchisland://appinfo")!) == .showAppInfo)
-    }
 }

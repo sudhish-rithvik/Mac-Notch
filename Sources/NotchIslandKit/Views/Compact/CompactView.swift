@@ -8,7 +8,7 @@ struct CompactView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if activity.hasAgentsBeside { AgentsOutside(activity == .lyrics ? .nowPlaying : activity) { pill } } else { pill }
+        if activity.hasAgentsBeside { AgentsOutside(activity) { pill } } else { pill }
     }
 
     @ViewBuilder private var pill: some View {
@@ -17,7 +17,7 @@ struct CompactView: View {
         let split = NotchSplit(
             layout: layout,
             // (The pill's glyphs stay in their places over a line of the song.)
-            presentation: .compact(activity == .lyrics ? .nowPlaying : activity),
+            presentation: .compact(activity),
             outerInset: Metrics.Compact.inset,
             clearance: Metrics.Compact.notchClearance
         )
@@ -26,18 +26,12 @@ struct CompactView: View {
         switch activity {
         case .nowPlaying:
             NowPlayingCompact(split: split, height: layout.notch.height, glyphSide: glyphSide)
-        case .lyrics:
-            LyricsCompact(split: split, glyphSide: glyphSide)
         case .timer:
             TimerCompact(mode: .countdown, split: split, height: layout.notch.height, glyphSide: glyphSide)
         case .stopwatch:
             TimerCompact(mode: .stopwatch, split: split, height: layout.notch.height, glyphSide: glyphSide)
         case .recording:
             RecordingCompact(split: split, height: layout.notch.height, glyphSide: glyphSide)
-        case .update:
-            UpdateCompact(split: split, height: layout.notch.height, glyphSide: glyphSide)
-        case .meeting:
-            MeetingCompact(split: split, height: layout.notch.height, glyphSide: glyphSide)
         case .agents(let places):
             AgentCompact(places: places, split: split, height: layout.notch.height, glyphSide: glyphSide)
         case .shelf:

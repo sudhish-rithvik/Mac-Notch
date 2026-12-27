@@ -16,16 +16,13 @@ struct ArtworkView: View {
     var drawsAsPicture = false
 
     @State private var appIcon: NSImage?
-    @Environment(\.widgetRenderMode) private var renderMode
 
     var body: some View {
         // A clear square that takes exactly the proposed frame; the image fills it from an overlay
         // and is clipped, so a non-square cover never spills over its neighbours.
         Color.clear
             .overlay {
-                if let image, renderMode == .canvas || drawsAsPicture {
-                    // A picture of the cover as its layer fills it: drawn off screen too (the
-                    // Customize transition's snapshot), which a layer is not.
+                if let image, drawsAsPicture {
                     Image(nsImage: image)
                         .resizable()
                         .interpolation(.high)

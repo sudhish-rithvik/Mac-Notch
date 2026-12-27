@@ -38,9 +38,6 @@ final class OwnSpace {
     }
 
     private static let calls = Calls()
-    static var isAvailable: Bool { calls != nil }
-
-    static let lockScreenLevel: Int32 = 400
 
     /// Made with the first window that goes there, and kept: it goes with the app.
     static let stage = OwnSpace(level: 0)
@@ -63,12 +60,6 @@ final class OwnSpace {
         guard window.windowNumber > 0 else { return }
         _ = calls.add(calls.connection(), id, [window.windowNumber] as CFArray, 7)
     }
-
-    /// After its window has been ordered out.
-    func close() {
-        _ = calls.hide(calls.connection(), [id] as CFArray)
-        _ = calls.destroy(calls.connection(), id)
-    }
 }
 
 extension NSWindow {
@@ -81,7 +72,4 @@ extension NSWindow {
         orderFrontRegardless()
         stage.take(self)
     }
-
-    /// Where the user is, whichever Space that is. AppKit calls a window in a Space of our own on no active one.
-    var isWhereTheUserIs: Bool { OwnSpace.stage != nil || isOnActiveSpace }
 }

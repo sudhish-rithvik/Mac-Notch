@@ -30,11 +30,6 @@ nonisolated struct NotchSplit: Sendable, Equatable {
 
     /// The reserved middle: the notch plus clearance on both sides.
     var gapWidth: CGFloat { notchWidth + 2 * clearance }
-
-    /// Ear frames in island-local coordinates (origin top-leading), for tests and hit reasoning.
-    var leadingEar: ClosedRange<CGFloat> { contentInset...(contentInset + earWidth) }
-    var trailingEar: ClosedRange<CGFloat> { (islandWidth - contentInset - earWidth)...(islandWidth - contentInset) }
-    var notchGap: ClosedRange<CGFloat> { ((islandWidth - notchWidth) / 2)...((islandWidth + notchWidth) / 2) }
 }
 
 extension NotchSplit {

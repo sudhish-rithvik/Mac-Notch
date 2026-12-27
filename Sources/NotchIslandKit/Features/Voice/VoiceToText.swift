@@ -3,7 +3,8 @@ import AppKit
 import Observation
 
 /// Home's Voice to Text: the microphone from the button's press until Stop, and what is said typed at the insertion point of
-/// the app in front (asked for, Dec 27: not shown in the notch), a phrase at a time as the recognizer settles it.
+/// the app in front (asked for, Dec 27: not shown in the notch), a phrase at a time as the recognizer settles it
+/// and `SpeechCleaner` has taken the fumbles out.
 ///
 /// The microphone runs only while the panel shows the tile: the island stays open meanwhile (`isActive`), and closed, on
 /// another page or locked it stops. The last dictation is kept for Copy until the next one, Clear or the app quits; it is
@@ -18,6 +19,8 @@ import Observation
 
     private(set) var phase = Phase.idle
     private(set) var transcript = VoiceTranscript()
+    /// What was typed, or was to be: the phrases cleaned.
+    private(set) var written = ""
     /// Said, and nowhere to type it yet: it goes with the next phrase, or is left to Copy.
     private(set) var untyped = ""
 
@@ -28,10 +31,21 @@ import Observation
         var canType: () -> Bool = { FieldTyper.canType() }
         var followsAWord: () -> Bool? = { FieldTyper.followsAWord() }
         var type: (String) -> Void = { FieldTyper.type($0) }
+        /// A phrase that stands waits this long for more: "Tuesday. No, wait. Wednesday." is three to the recognizer, and
+        /// only together can the slip be taken out. (Words still being made out come about once a second.)
+        var hold: Duration = .seconds(1.2)
+        var clean: @Sendable (String, Locale) async -> String = { await SpeechCleaner.clean($0, language: $1) }
     }
     @ObservationIgnored var hooks = Hooks()
     /// Something was typed since the button's press.
     @ObservationIgnored private var hasTyped = false
+    /// Phrases that stand, waiting for what comes next (`Hooks.hold`).
+    @ObservationIgnored private var held = ""
+    @ObservationIgnored private(set) var holding: Task<Void, Never>?
+    private static let most = 240
+    /// The last phrase on its way to be typed, after those before it.
+    @ObservationIgnored private(set) var typing: Task<Void, Never>?
+    @ObservationIgnored private var language = Locale.current
 
     /// The island stays open for it.
     var isActive: Bool { phase == .preparing || phase == .listening }
@@ -52,20 +66,49 @@ import Observation
 
     func clear() {
         transcript = VoiceTranscript()
-        untyped = ""
+        (written, untyped, held) = ("", "", "")
+        holding?.cancel()
         if case .failed = phase { phase = .idle }
     }
 
     func copy() {
-        guard !transcript.isEmpty else { return }
+        guard !written.isEmpty else { return }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(transcript.text, forType: .string)
+        NSPasteboard.general.setString(written, forType: .string)
     }
 
     /// A piece of what is said; once it stands it is typed.
     func hear(_ piece: SpeechSession.Piece) {
         transcript.hear(piece)
-        if piece.isFinal { type(piece.text) }
+        if piece.isFinal { held = VoiceTranscript.joined(held, piece.text) }
+        holding?.cancel()
+        guard !held.isEmpty else { return }
+        // Going on without an end: not all of it at once.
+        if piece.isFinal, held.count > Self.most { return writeHeld() }
+        holding = Task { [weak self, hold = hooks.hold] in
+            try? await Task.sleep(for: hold)
+            if !Task.isCancelled { self?.writeHeld() }
+        }
+    }
+
+    private func writeHeld() {
+        holding?.cancel()
+        holding = nil
+        let text = held
+        held = ""
+        write(text)
+    }
+
+    private func write(_ text: String) {
+        let text = VoiceTranscript.joined(text, "")
+        guard !text.isEmpty else { return }
+        typing = Task { [weak self, typing, language, clean = hooks.clean] in
+            let cleaned = await clean(text, language)
+            await typing?.value
+            guard let self else { return }
+            self.written = VoiceTranscript.joined(self.written, cleaned)
+            self.type(cleaned)
+        }
     }
 
     private func type(_ text: String) {
@@ -85,7 +128,8 @@ import Observation
     private func settle() {
         let last = transcript.open
         transcript.settle()
-        type(last)
+        held = VoiceTranscript.joined(held, last)
+        writeHeld()
     }
 
     private func start() {
@@ -102,8 +146,8 @@ import Observation
         }
         run += 1
         let run = run
-        phase = .preparing
         clear()
+        phase = .preparing
         hasTyped = false
         Task { [weak self] in
             guard await AVCaptureDevice.requestAccess(for: .audio) else { return self?.fail(.noPermission, run) ?? () }
@@ -116,11 +160,13 @@ import Observation
                     return self.fail(.noMicrophone, run)
                 }
                 self.phase = .listening
+                self.language = session.language
+                SpeechCleaner.prewarm(for: session.language)
                 Log.app.notice("voice: listening")
                 try await session.pieces { [weak self] piece in
                     if self?.run == run { self?.hear(piece) }
                 }
-                self.ended(run)
+                await self.ended(run)
             } catch {
                 Log.app.error("voice: \((error as NSError).domain, privacy: .public) \((error as NSError).code)")
                 self.fail(.unavailable, run)
@@ -173,11 +219,14 @@ import Observation
         Log.app.notice("voice: microphone off")
     }
 
-    private func ended(_ run: Int) {
+    private func ended(_ run: Int) async {
         guard run == self.run else { return }
         silence()
         session = nil
         settle()
+        phase = .finishing
+        await typing?.value
+        guard run == self.run else { return }
         phase = .idle
     }
 
@@ -196,7 +245,7 @@ import Observation
         guard engine == nil, phase != .preparing, phase != .finishing else { return }
         run += 1
         transcript = VoiceTranscript()
-        untyped = ""
+        (written, untyped) = (listening ? "" : text ?? "", "")
         if let text { transcript.hear(.init(text: text, isFinal: !listening)) }
         phase = listening && text != nil ? .listening : .idle
     }
@@ -208,7 +257,6 @@ nonisolated struct VoiceTranscript: Equatable, Sendable {
     private(set) var open = ""
 
     var text: String { Self.joined(settled, open) }
-    var isEmpty: Bool { text.isEmpty }
 
     mutating func hear(_ piece: SpeechSession.Piece) {
         if piece.isFinal {

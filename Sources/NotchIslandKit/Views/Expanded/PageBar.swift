@@ -12,14 +12,12 @@ struct PageBar: NSViewRepresentable {
     struct Segment: Equatable {
         let title: String
         let symbol: String
-        let tint: IslandTheme.RGB?
     }
 
     let label: String
     let segments: [Segment]
     /// The selected segment; −1: none.
     @Binding var selection: Int
-    var showsHelp = true
     /// A selection changed in code slides over, as a click's does; false: it is there at once.
     var slides = true
 
@@ -37,7 +35,7 @@ struct PageBar: NSViewRepresentable {
 
     func updateNSView(_ bar: Bar, context: Context) {
         context.coordinator.selection = $selection
-        bar.show(segments, help: showsHelp, size: Self.size(context.environment.controlSize))
+        bar.show(segments, size: Self.size(context.environment.controlSize))
         guard bar.selectedSegment != selection else { return }
         // The system's bar slides its glass only where AppKit animates what is set on it.
         if slides, selection >= 0, bar.selectedSegment >= 0, bar.window != nil, !context.environment.accessibilityReduceMotion {
@@ -68,7 +66,7 @@ struct PageBar: NSViewRepresentable {
 
         @objc func changed(_ bar: NSSegmentedControl) {
             selection.wrappedValue = bar.selectedSegment
-            // Not taken (a page that cannot be edited on Settings' stage): the bar shows what is.
+            // Not taken: the bar shows what is.
             DispatchQueue.main.async { [weak self, weak bar] in
                 guard let self, let bar, bar.selectedSegment != selection.wrappedValue else { return }
                 bar.selectedSegment = selection.wrappedValue
@@ -78,7 +76,6 @@ struct PageBar: NSViewRepresentable {
 
     final class Bar: NSSegmentedControl {
         private var segments: [Segment] = []
-        private var showsHelp = false
         private var measured: NSSize?
 
         /// The island's panel is never key: without this the first click would only be spent on it.
@@ -108,22 +105,21 @@ struct PageBar: NSViewRepresentable {
             if intrinsicContentSize != old { invalidateIntrinsicContentSize() }
         }
 
-        func show(_ new: [Segment], help: Bool, size: NSControl.ControlSize) {
+        func show(_ new: [Segment], size: NSControl.ControlSize) {
             var isRemeasured = false
             if controlSize != size || font == nil || segments.isEmpty {
                 controlSize = size
                 font = .systemFont(ofSize: NSFont.systemFontSize(for: size))
                 isRemeasured = true
             }
-            if segments != new || showsHelp != help {
+            if segments != new {
                 if segmentCount != new.count { segmentCount = new.count }
-                for (index, segment) in new.enumerated() where !segments.indices.contains(index) || segments[index] != segment || showsHelp != help {
+                for (index, segment) in new.enumerated() where !segments.indices.contains(index) || segments[index] != segment {
                     setImage(Self.image(segment), forSegment: index)
                     setImageScaling(.scaleNone, forSegment: index)
-                    setToolTip(help ? segment.title : nil, forSegment: index)
+                    setToolTip(segment.title, forSegment: index)
                 }
                 segments = new
-                showsHelp = help
                 isRemeasured = true
             }
             if isRemeasured {
@@ -133,8 +129,7 @@ struct PageBar: NSViewRepresentable {
         }
 
         private static func image(_ segment: Segment) -> NSImage? {
-            let image = segment.tint.flatMap { PageSymbolLabel.image(segment.symbol, tint: $0) }
-                ?? NSImage(systemSymbolName: segment.symbol, accessibilityDescription: segment.title)
+            let image = NSImage(systemSymbolName: segment.symbol, accessibilityDescription: segment.title)
             image?.accessibilityDescription = segment.title
             return image
         }

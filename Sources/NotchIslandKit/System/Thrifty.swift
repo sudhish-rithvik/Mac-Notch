@@ -16,25 +16,6 @@ nonisolated enum Thrifty {
     /// work nobody is looking at goes to `runInBackground`.
     private static let queue = DispatchQueue(label: "com.davidvarga.notchisland.thrifty", qos: .utility)
 
-    /// Background quality of service: efficiency cores only, for work nobody is waiting for.
-    private static let backgroundQueue = DispatchQueue(label: "com.davidvarga.notchisland.thrifty.background", qos: .background)
-
-    /// On a busy Mac at utility all the same: at background the queue got no time there, and what
-    /// was read ahead (Settings' wallpapers) was still missing when its page was opened.
-    static func runInBackground<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
-        let queue = SystemLoad.isBusy ? queue : backgroundQueue
-        return await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: work()) }
-        }
-    }
-
-    /// `run` when someone waits on the result (`seen`), `runInBackground` when not: Settings built
-    /// ahead, unseen, decoded its wallpapers at utility on the performance cores (~140 ms of a
-    /// preparation, the largest part of its worst second).
-    static func run<T: Sendable>(seen: Bool, _ work: @escaping @Sendable () -> T) async -> T {
-        seen ? await run(work) : await runInBackground(work)
-    }
-
     static func run<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: work()) }
@@ -105,54 +86,6 @@ nonisolated enum Thrifty {
         }
         RunLoop.main.add(timer, forMode: .common)
         restore = timer
-    }
-
-    /// `work` in a turn of its own with the main thread at background quality of service until
-    /// that turn's layout and commit are done: for what a click sets off and nobody watches the
-    /// first frame of (a close). In the click's own turn it runs at the click's priority whatever
-    /// the thread's quality of service is — on a performance core: closing Settings by a click
-    /// outside was one ~105 ms turn there, ~200 mJ for that second; here ~105 (measured with
-    /// `NI_TRACE` and `stress.py settings-gear`, A B A B), the close starting ~0.1 s later.
-    /// Utility instead of background changed nothing (still a performance core). A run-loop
-    /// timer, not a dispatch job or a task (their end puts the thread's quality of service back);
-    /// the frames after the turn run at the thread's own priority again, so the motion is as
-    /// smooth as before.
-    /// `lowPowerTurn`, with the thread kept at background quality of service until `hold` seconds
-    /// after the turn: what the turn changed is laid out, drawn and committed by AppKit's display
-    /// cycle in the frames after it, from the display link's source, and those frames ran at the
-    /// thread's own priority on a performance core — Settings' preparation: ~25 frames of 8–56 ms
-    /// after its steps, Activity Monitor 150–600 for seconds after every launch (measured with
-    /// `NI_TRACE`). Anything the user starts meanwhile takes the priority back at once (`raise`),
-    /// and with `unattended` so does the pointer arriving at the island during the turn itself.
-    static func lowPowerTurn(holding hold: TimeInterval, unattended: Bool = false, _ work: @escaping @MainActor () -> Void) {
-        guard isEnabled else { return work() }
-        let timer = Timer(timeInterval: 0, repeats: false) { _ in
-            // A busy Mac: the turn of its own, at the thread's own priority.
-            guard MainActor.assumeIsolated({ canLower }) else { return MainActor.assumeIsolated { work() } }
-            // Held until `hold` after the work: a step can itself take longer than that.
-            holdUntil = .infinity
-            lower(yieldsToPointer: unattended)
-            // Lowered again before every layout and commit until the hold is over (a dispatch job
-            // run meanwhile restores the thread's own), raised after the first one past it.
-            let lower = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.min) { observer, _ in
-                if CACurrentMediaTime() < holdUntil {
-                    lower()
-                } else {
-                    CFRunLoopObserverInvalidate(observer)
-                }
-            }
-            let raise = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max) { observer, _ in
-                guard CACurrentMediaTime() >= holdUntil else { return }
-                if MainActor.assumeIsolated({ restore == nil }) { raiseThread() }
-                CFRunLoopObserverInvalidate(observer)
-            }
-            CFRunLoopAddObserver(CFRunLoopGetMain(), lower, .commonModes)
-            CFRunLoopAddObserver(CFRunLoopGetMain(), raise, .commonModes)
-            MainActor.assumeIsolated { work() }
-            // Raised meanwhile (`raise`, or from outside): not held again.
-            if holdUntil == .infinity { holdUntil = CACurrentMediaTime() + hold }
-        }
-        RunLoop.main.add(timer, forMode: .common)
     }
 
     /// Until when a `lowPowerTurn(holding:)` keeps the thread at background.

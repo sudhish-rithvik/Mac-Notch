@@ -164,7 +164,6 @@ import Observation
             self.remember(held)
             self.observe(held)
             Log.anchor.notice("anchored \(window.bundleID ?? "?", privacy: .public) at \(String(describing: rest), privacy: .public), tuck \(adopted.tuck, privacy: .public)")
-            DiagnosticsFlow.record("anchor: held \(window.bundleID ?? "?")")
             self.onHeldChanged?(held)
         }
     }
@@ -178,7 +177,6 @@ import Observation
         stopObserving()
         self.held = nil
         Log.anchor.notice("released \(held.window.bundleID ?? "?", privacy: .public): \(reason, privacy: .public)")
-        DiagnosticsFlow.record("anchor: released (\(reason))")
         onHeldChanged?(nil)
     }
 
@@ -443,11 +441,6 @@ import Observation
             NSEvent.removeMonitor(monitor)
             dragMonitor = nil
         }
-    }
-
-    /// For diagnostics.
-    var diagnosticsSnapshot: String {
-        "enabled \(isEnabled), drag \(isDragEnabled), paused \(isPaused), held \(held.map { "\($0.window.bundleID ?? "?") \($0.rest)" } ?? "none"), monitors \(dragMonitor != nil)"
     }
 }
 

@@ -34,14 +34,18 @@ nonisolated enum FieldTyper {
     }
 
     static func type(_ text: String) {
+        for event in events(text) { event.post(tap: .cghidEventTap) }
+    }
+
+    static func events(_ text: String) -> [CGEvent] {
         let source = CGEventSource(stateID: .privateState)
-        for part in parts(text) {
-            for isDown in [true, false] {
-                guard let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: isDown) else { continue }
+        return parts(text).flatMap { part in
+            [true, false].compactMap { isDown in
+                let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: isDown)
                 // A modifier held just now would make shortcuts of the letters.
-                event.flags = []
-                event.keyboardSetUnicodeString(stringLength: part.count, unicodeString: part)
-                event.post(tap: .cghidEventTap)
+                event?.flags = []
+                event?.keyboardSetUnicodeString(stringLength: part.count, unicodeString: part)
+                return event
             }
         }
     }

@@ -202,9 +202,6 @@ nonisolated enum ClaudeHooks {
         }.filter(isOurs)
     }
 
-    /// All hooks are switched off in the file.
-    static func disablesHooks(_ text: String) -> Bool { object(text)?["disableAllHooks"] as? Bool == true }
-
     static func isOurs(_ command: String) -> Bool { command.hasPrefix("[ -x '") && command.contains("/\(helperName)' ] && exec '") }
 
     private static func object(_ text: String) -> [String: Any]? {
@@ -396,8 +393,6 @@ nonisolated struct ClaudeSettingsFile: Sendable {
         let path = helper.path.replacing("'", with: "'\\''")
         return Self.isPermanent(helper.path) && (commands.count < ClaudeHooks.events(maker).count || !commands.allSatisfy { $0.contains(path) }) ? .moved : .asItShouldBe
     }
-
-    var disablesHooks: Bool { (try? read()).flatMap { $0 }.map(ClaudeHooks.disablesHooks) ?? false }
 
     func install(helper: URL = Self.helper) throws(Failure) {
         guard Self.isPermanent(helper.path), FileManager.default.isExecutableFile(atPath: helper.path) else { throw .appNotInstalled }

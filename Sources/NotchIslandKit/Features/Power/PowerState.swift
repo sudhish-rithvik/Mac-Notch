@@ -39,7 +39,6 @@ nonisolated struct PowerState: Sendable, Equatable {
 /// cases live (charging holds, "still calculating" sentinels, desktops) — is testable
 /// with fixture dictionaries.
 nonisolated enum PowerSourceParser {
-
     /// - Parameters:
     ///   - descriptions: one dictionary per power source (`IOPSGetPowerSourceDescription`).
     ///   - providingType: `IOPSGetProvidingPowerSourceType` — "AC Power", "Battery Power"

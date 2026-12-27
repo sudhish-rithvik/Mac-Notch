@@ -505,28 +505,6 @@ private func question(_ command: String = "npm test", session: String = "s1", ag
         #expect(center.click(.leave, on: request) && !center.isWaiting)
     }
 
-    @Test func answeredInTheTerminalItGoes() {
-        let stage = Stage(), center = stage.center
-        center.receive(question("npm test"))
-        center.receive(AgentEvent(payload("PostToolUse", ["tool_name": "Read", "tool_input": ["file_path": "/x"]]))!)
-        #expect(center.isWaiting)
-        center.receive(AgentEvent(payload("PostToolUse", ["tool_name": "Bash", "tool_input": ["command": "npm test"]]))!)
-        #expect(!center.isWaiting && stage.up == nil)
-        center.receive(question("npm test"))
-        center.receive(AgentEvent(payload("Interrupt"))!)
-        #expect(!center.isWaiting && !center.isWorking)
-    }
-
-    @Test func aSentOutAgentsQuestionOutlivesTheTurn() {
-        let stage = Stage(), center = stage.center
-        defer { withExtendedLifetime(stage) {} }
-        center.receive(question("a", agent: "sub"))
-        center.receive(AgentEvent(payload("Stop", ["background_tasks": [["type": "subagent"]]]))!)
-        #expect(center.isWaiting && center.isWorking)
-        center.receive(AgentEvent(payload("PostToolUse", ["tool_name": "Bash", "tool_input": ["command": "a"]], agent: "sub"))!)
-        #expect(!center.isWaiting && center.isWorking)
-    }
-
     @Test func atWorkThenDone() {
         let stage = Stage(), center = stage.center
         center.receive(AgentEvent(payload("UserPromptSubmit"))!)
@@ -538,25 +516,6 @@ private func question(_ command: String = "npm test", session: String = "s1", ag
         #expect(center.notice?.text == "Ready." && center.notice?.seconds == 300 && center.notice?.kind == .done)
     }
 
-    /// The app started while an agent works, and one that goes on by itself after its turn (found on Dec 25).
-    @Test func atWorkIsKnownByTheToolsUsed() {
-        let stage = Stage(), center = stage.center
-        defer { withExtendedLifetime(stage) {} }
-        let used = AgentEvent(payload("PostToolUse", ["tool_name": "Bash", "tool_input": ["command": "a"]]))!
-        center.receive(used)
-        #expect(center.working.count == 1 && center.working.first?.since == nil)
-        center.receive(AgentEvent(payload("Stop"))!)
-        // Told of late: the turn is over all the same.
-        stage.time += 1
-        center.receive(used)
-        #expect(!center.isWorking)
-        stage.time += AgentCenter.late
-        center.receive(used)
-        #expect(center.working.count == 1 && center.working.first?.since != nil)
-        center.receive(AgentEvent(payload("Interrupt"))!)
-        #expect(!center.isWorking)
-    }
-
     @Test func waitsForTheIslandToBeFree() {
         let stage = Stage(), center = stage.center
         stage.isFree = false
@@ -566,21 +525,11 @@ private func question(_ command: String = "npm test", session: String = "s1", ag
         center.islandChanged()
         #expect(stage.posts == [.agentRequest])
         // A volume key took its place: it comes back for being asked still.
-        stage.up = .level(.volume)
+        stage.up = .power(.connected)
         center.islandChanged()
         stage.up = nil
         center.islandChanged()
         #expect(stage.posts == [.agentRequest, .agentRequest])
-    }
-
-    @Test func madeUpOnesAreApartFromTheReal() {
-        let stage = Stage(), center = stage.center
-        center.demo(.queue)
-        #expect(center.requests.count == 3 && center.isDemo)
-        center.receive(question())
-        #expect(center.requests.count == 3)
-        center.demo(nil)
-        #expect(!center.isWaiting && !center.isWorking && !center.isDemo)
     }
 
     @Test(arguments: AgentDemo.allCases) func theCardIsAsHighAsItsText(_ demo: AgentDemo) {
@@ -589,56 +538,6 @@ private func question(_ command: String = "npm test", session: String = "s1", ag
             #expect((130...360).contains(height))
         }
         #expect(AgentCardMetrics.boxHeight(AgentDemo.long.requests[0]) == AgentCardMetrics.boxHeights.upperBound)
-    }
-
-    @Test func itsPlaceAmongTheRest() {
-        var i = IslandInputs()
-        i.agentShown = true
-        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
-        // The panel, the agents under its widgets; a question comes before it.
-        i.wantsExpanded = true
-        #expect(IslandResolver.resolve(i) == .expanded(.home))
-        i.agentWaiting = true
-        #expect(IslandResolver.resolve(i) == .expanded(.agent))
-        // The panel asked for by name keeps its place, until the question's own row is pressed.
-        i.wantsPanelWhileRecording = true
-        #expect(IslandResolver.resolve(i) == .expanded(.home))
-        i.wantsQuestion = true
-        #expect(IslandResolver.resolve(i) == .expanded(.agent))
-        (i.agentWaiting, i.wantsExpanded, i.wantsQuestion, i.wantsPanelWhileRecording) = (false, false, false, false)
-        i.nowPlayingActive = true
-        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
-        // Outside what goes on, a question sends nothing away.
-        (i.agentWaiting, i.agentsStandBeside) = (true, true)
-        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
-        (i.nowPlayingActive, i.countdownActive) = (false, true)
-        #expect(IslandResolver.resolve(i) == .compact(.timer))
-        (i.countdownActive, i.shelfCountActive) = (false, true)
-        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
-        (i.nowPlayingActive, i.shelfCountActive, i.agentsStandBeside) = (true, false, false)
-        (i.agentWaiting, i.meetingActive, i.countdownActive, i.updateNoticeActive) = (true, true, true, true)
-        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
-        i.wantsExpanded = true
-        #expect(IslandResolver.resolve(i) == .expanded(.agent))
-        // While recording the panel, with both under it.
-        i.recordingActive = true
-        #expect(IslandResolver.resolve(i) == .expanded(.home))
-        // What plays is in full screen: the agents all the same, whatever else steps aside.
-        (i.wantsExpanded, i.isHidden, i.banner) = (false, true, .agentRequest)
-        #expect(IslandResolver.resolve(i) == .banner(.agentRequest))
-        i.banner = nil
-        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
-        (i.agentWaiting, i.banner) = (false, .agentNotice)
-        #expect(IslandResolver.resolve(i) == .banner(.agentNotice))
-        (i.banner, i.nowPlayingActive) = (nil, true)
-        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
-        i.banner = .trackTitle
-        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
-        // None beside the notch (a video fills the screen, or its user is in the app that asks): nothing.
-        (i.banner, i.agentShown, i.agentWaiting) = (nil, false, true)
-        #expect(IslandResolver.resolve(i) == .idle)
-        (i.isHidden, i.recordingActive, i.meetingActive, i.countdownActive, i.updateNoticeActive) = (false, false, false, false, false)
-        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
     }
 
     @Test func itsSettingsAreRead() throws {
@@ -667,6 +566,107 @@ private func question(_ command: String = "npm test", session: String = "s1", ag
         #expect(AppCommand.parse(URL(string: "notchisland://demo/agent?state=edit")!) == .demo(.agent(.edit)))
         #expect(AppCommand.parse(URL(string: "notchisland://demo/agent?on=0")!) == .demo(.agent(nil)))
         #expect(AppCommand.parse(URL(string: "notchisland://demo/agent?state=allow")!) == nil)
+    }
+
+    @Test func answeredInTheTerminalItGoes() {
+        let stage = Stage(), center = stage.center
+        center.receive(question("npm test"))
+        center.receive(AgentEvent(payload("PostToolUse", ["tool_name": "Read", "tool_input": ["file_path": "/x"]]))!)
+        #expect(center.isWaiting)
+        center.receive(AgentEvent(payload("PostToolUse", ["tool_name": "Bash", "tool_input": ["command": "npm test"]]))!)
+        #expect(!center.isWaiting && stage.up == nil)
+        center.receive(question("npm test"))
+        center.receive(AgentEvent(payload("Interrupt"))!)
+        #expect(!center.isWaiting && center.working.isEmpty)
+    }
+
+    @Test func aSentOutAgentsQuestionOutlivesTheTurn() {
+        let stage = Stage(), center = stage.center
+        defer { withExtendedLifetime(stage) {} }
+        center.receive(question("a", agent: "sub"))
+        center.receive(AgentEvent(payload("Stop", ["background_tasks": [["type": "subagent"]]]))!)
+        #expect(center.isWaiting && !center.working.isEmpty)
+        center.receive(AgentEvent(payload("PostToolUse", ["tool_name": "Bash", "tool_input": ["command": "a"]], agent: "sub"))!)
+        #expect(!center.isWaiting && !center.working.isEmpty)
+    }
+
+    /// The app started while an agent works, and one that goes on by itself after its turn (found on Dec 25).
+    @Test func atWorkIsKnownByTheToolsUsed() {
+        let stage = Stage(), center = stage.center
+        defer { withExtendedLifetime(stage) {} }
+        let used = AgentEvent(payload("PostToolUse", ["tool_name": "Bash", "tool_input": ["command": "a"]]))!
+        center.receive(used)
+        #expect(center.working.count == 1 && center.working.first?.since == nil)
+        center.receive(AgentEvent(payload("Stop"))!)
+        // Told of late: the turn is over all the same.
+        stage.time += 1
+        center.receive(used)
+        #expect(center.working.isEmpty)
+        stage.time += AgentCenter.late
+        center.receive(used)
+        #expect(center.working.count == 1 && center.working.first?.since != nil)
+        center.receive(AgentEvent(payload("Interrupt"))!)
+        #expect(center.working.isEmpty)
+    }
+
+    @Test func madeUpOnesAreApartFromTheReal() {
+        let stage = Stage(), center = stage.center
+        center.demo(.queue)
+        #expect(center.requests.count == 3 && center.isDemo)
+        center.receive(question())
+        #expect(center.requests.count == 3)
+        center.demo(nil)
+        #expect(!center.isWaiting && center.working.isEmpty && !center.isDemo)
+    }
+
+    @Test func itsPlaceAmongTheRest() {
+        var i = IslandInputs()
+        i.agentShown = true
+        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
+        // The panel, the agents under its widgets; a question comes before it.
+        i.wantsExpanded = true
+        #expect(IslandResolver.resolve(i) == .expanded(.home))
+        i.agentWaiting = true
+        #expect(IslandResolver.resolve(i) == .expanded(.agent))
+        // The panel asked for by name keeps its place, until the question's own row is pressed.
+        i.wantsPanelWhileRecording = true
+        #expect(IslandResolver.resolve(i) == .expanded(.home))
+        i.wantsQuestion = true
+        #expect(IslandResolver.resolve(i) == .expanded(.agent))
+        (i.agentWaiting, i.wantsExpanded, i.wantsQuestion, i.wantsPanelWhileRecording) = (false, false, false, false)
+        i.nowPlayingActive = true
+        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
+        // Outside what goes on, a question sends nothing away.
+        (i.agentWaiting, i.agentsStandBeside) = (true, true)
+        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
+        (i.nowPlayingActive, i.countdownActive) = (false, true)
+        #expect(IslandResolver.resolve(i) == .compact(.timer))
+        (i.countdownActive, i.shelfCountActive) = (false, true)
+        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
+        (i.nowPlayingActive, i.shelfCountActive, i.agentsStandBeside) = (true, false, false)
+        (i.agentWaiting, i.countdownActive) = (true, true)
+        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
+        i.wantsExpanded = true
+        #expect(IslandResolver.resolve(i) == .expanded(.agent))
+        // While recording the panel, with both under it.
+        i.recordingActive = true
+        #expect(IslandResolver.resolve(i) == .expanded(.home))
+        // What plays is in full screen: the agents all the same, whatever else steps aside.
+        (i.wantsExpanded, i.isHidden, i.banner) = (false, true, .agentRequest)
+        #expect(IslandResolver.resolve(i) == .banner(.agentRequest))
+        i.banner = nil
+        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
+        (i.agentWaiting, i.banner) = (false, .agentNotice)
+        #expect(IslandResolver.resolve(i) == .banner(.agentNotice))
+        (i.banner, i.nowPlayingActive) = (nil, true)
+        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
+        i.banner = .trackTitle
+        #expect(IslandResolver.resolve(i) == .compact(.agents(1)))
+        // None beside the notch (a video fills the screen, or its user is in the app that asks): nothing.
+        (i.banner, i.agentShown, i.agentWaiting) = (nil, false, true)
+        #expect(IslandResolver.resolve(i) == .idle)
+        (i.isHidden, i.recordingActive, i.countdownActive) = (false, false, false)
+        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
     }
 }
 

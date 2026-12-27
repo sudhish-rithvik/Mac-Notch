@@ -17,14 +17,6 @@ nonisolated enum IslandGlassStyle: String, Sendable, CaseIterable, Identifiable,
 
     var id: String { rawValue }
 
-    var title: String {
-        switch self {
-        case .liquidGlass: "Clear"
-        case .black: "Black"
-        case .fade: "Fade"
-        }
-    }
-
     /// Stored values from before the choice was narrowed map to the glass.
     init(storedValue: String?) {
         self = storedValue.flatMap(IslandGlassStyle.init(rawValue:)) ?? .liquidGlass
@@ -135,46 +127,6 @@ nonisolated enum IslandGlassStyle: String, Sendable, CaseIterable, Identifiable,
     /// of text (186 against 196).
     static let tileDim = 0.05
 
-    /// A plate widget's tile at its strength (Settings' background slider, asked for Dec 1: the plate,
-    /// its colour and strength set without losing the glass): the glass's own tint, so its blur, lens
-    /// and edge stay. At the plate's default strength (0.4) the glass as tuned (`tileDim`); down to
-    /// `plateSmoke` black at 0, up to `plateFrost` white at 1. `dim`: the black on the tile.
-    static func plateGlass(strength: Double) -> (glass: Glass, dim: Double) {
-        let standard = WidgetBackground.plate.defaultOpacity
-        let strength = min(max(strength, 0), 1)
-        if strength <= standard {
-            let toward = standard > 0 ? (standard - strength) / standard : 0
-            return (controlCenterGlass, tileDim + (plateSmoke - tileDim) * toward)
-        }
-        let toward = (strength - standard) / (1 - standard)
-        return (controlCenterGlass.tint(.white.opacity(plateFrost * toward)), tileDim * (1 - toward))
-    }
-
-    /// The plate's glass at no strength: smoked, a quarter black.
-    static let plateSmoke = 0.25
-    /// The plate's glass at full strength: frosted, the white in the glass.
-    static let plateFrost = 0.35
-
-    /// A tinted widget's tile: its colour in the glass, as strong as its strength asks (`tintReach` at
-    /// full), the glass's blur, lens and edge kept.
-    static func tintedGlass(_ color: Color, strength: Double) -> Glass {
-        controlCenterGlass.tint(color.opacity(tintReach * min(max(strength, 0), 1)))
-    }
-
-    /// How much colour the glass takes at a tinted widget's full strength.
-    static let tintReach = 0.9
-
-    /// A Colour background's automatic colour and strength on Control Center's glass (asked for,
-    /// Dec 1): black at 20 %, not the theme's or the artwork's colour at 50 %. A colour the user set
-    /// stays theirs; a strength too, until Clear is picked again (`AppModel.pickClear`).
-    static let centerAutomaticColour = Color.black
-    static let centerAutomaticOpacity = 0.2
-
-    /// A tinted widget's strength on Control Center's glass: its own, or `centerAutomaticOpacity`.
-    static func centerTintedStrength(_ widget: IslandWidget) -> Double {
-        widget.backgroundOpacity ?? centerAutomaticOpacity
-    }
-
     /// The island's body in Dark Mode: what is behind it blurred, as Control Center's panel blurs it
     /// behind its tiles (asked for, Dec 1: "the notch itself the blur, the widgets on it Liquid
     /// Glass"). Points of Gaussian radius for Settings' Background blur (`Preferences.islandBlur`,
@@ -207,14 +159,14 @@ nonisolated enum IslandGlassStyle: String, Sendable, CaseIterable, Identifiable,
     /// The style `presentation` is drawn in where the user's is `style`: Settings on solid black, a level card in
     /// its own (`onLevelCards`).
     static func drawn(for presentation: IslandPresentation, in style: IslandGlassStyle) -> IslandGlassStyle {
-        presentation.isSettings ? .black : isLevelCard(presentation) ? style.onLevelCards : style
+        isLevelCard(presentation) ? style.onLevelCards : style
     }
 
     /// Whether `presentation` is one of those cards: a volume or brightness banner (either style, or
     /// over macOS's own card) or headphones that connected.
     static func isLevelCard(_ presentation: IslandPresentation) -> Bool {
         switch presentation {
-        case .banner(.level), .banner(.levelPill), .banner(.levelCovering), .banner(.airPods): true
+        case .banner(.airPods): true
         default: false
         }
     }
@@ -246,13 +198,6 @@ nonisolated enum IslandGlassStyle: String, Sendable, CaseIterable, Identifiable,
     /// bars' own shapes: an edge round a whole widget made page switches stutter and darkened its
     /// grey texts.
     func outlinesText(isDark: Bool) -> Bool { appearsLight(isDark: isDark) }
-
-    /// The grey bars' edge, and its width.
-    static let grayEdgeOpacity = 0.6
-    static let grayEdgeWidth: CGFloat = 0.5
-
-    /// The edge's colour where `outlinesIslandText` is on; clear where it is off.
-    static func grayEdge(_ isOn: Bool) -> Color { .black.opacity(isOn ? grayEdgeOpacity : 0) }
 
     /// The shoulders beside the glass body, which no glass is drawn in: nothing beside plain
     /// glass, black beside the Fade's black band.

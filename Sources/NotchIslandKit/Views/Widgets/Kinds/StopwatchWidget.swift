@@ -7,7 +7,6 @@ struct StopwatchWidget: View {
     let room: WidgetRoom
 
     @Environment(AppModel.self) private var model
-    @Environment(\.isElementEditing) private var isEditing
 
     var body: some View {
         let timers = model.timers
@@ -21,7 +20,7 @@ struct StopwatchWidget: View {
                 }
             case .resetButton:
                 WidgetButton(part: part, symbol: "arrow.counterclockwise", title: String(localized: "Reset")) { timers.resetStopwatch() }
-                    .disabled(!timers.isStopwatchActive && !isEditing)
+                    .disabled(!timers.isStopwatchActive)
             default:
                 TickingValue(stopwatch: state) { seconds in
                     WidgetText(part: part, text: IslandFormat.clock(seconds), tint: TimerWidget.tint.opacity(state.isRunning || !timers.isStopwatchActive ? 1 : 0.55))

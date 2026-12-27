@@ -237,12 +237,6 @@ final class MarqueeTitleView: NSView {
         needsLayout = true
     }
 
-    /// Lets go of the glide where it is.
-    func stop() {
-        text.removeAnimation(forKey: Self.animationKey)
-        fade.removeAnimation(forKey: Self.animationKey)
-    }
-
     /// `string` drawn into a bitmap `scale` times as large as `size`.
     static func image(of string: NSAttributedString, size: CGSize, scale: CGFloat, at place: CGPoint = .zero) -> CGImage? {
         let width = Int((size.width * scale).rounded(.up)), height = Int((size.height * scale).rounded(.up))

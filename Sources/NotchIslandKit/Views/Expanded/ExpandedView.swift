@@ -33,10 +33,8 @@ struct ExpandedView: View {
             clearance: Metrics.notchClearance
         )
         let scale = layout.factor
-        let order = model.pickerPages
-        // A page of the user's just removed goes at once: its view, still here with the kept panel, asked
-        // for its board again and so made it anew, empty.
-        let pages = (built.contains(page) ? built : built + [page]).filter { $0 == page || !$0.isCustom || order.contains($0) }
+        let order = model.availablePages
+        let pages = built.contains(page) ? built : built + [page]
         let left = shownPage.map { $0 == page ? leaving : leaving.union([$0]) } ?? leaving
         // Its own curve: the new page glides into place rather than blinking in (Reduce Motion: a
         // cross-fade).
@@ -47,10 +45,6 @@ struct ExpandedView: View {
 
         VStack(spacing: 0) {
             ExpandedHeader(split: split, height: layout.notch.height)
-                .opacity(model.isPictureScene && !model.pictureShowsWidgets ? 0 : 1)
-                // The tour's step on the island: all but Usage by App a little blurred (`TourIslandPanel`).
-                .blur(radius: model.tour.focus == .usageEnergy ? TourIslandPanel.islandBlur : 0)
-                .opacity(model.tour.focus == .usageEnergy ? TourIslandPanel.islandFade : 1)
             ZStack(alignment: .top) {
                 ForEach(pages, id: \.self) { kept in
                     let isShown = kept == page
@@ -74,8 +68,6 @@ struct ExpandedView: View {
                 }
             }
             .layerMarks(.pagesBegin, .pagesEnd)
-            // Photographed for Settings' pictures: the island alone, nothing on it.
-            .opacity(model.isPictureScene && !model.pictureShowsWidgets ? 0 : 1)
             .padding(.top, Metrics.Expanded.pageTopInset)
             .padding(.bottom, Metrics.Expanded.pageBottomInset)
             .padding(.horizontal, split.contentInset)
@@ -85,8 +77,6 @@ struct ExpandedView: View {
                 LiveStrip(items: model.liveItems).lightClearText()
             }
         }
-        // The island, for the tour's step on it to blur the screen round it (`TourIslandPanel`).
-        .background { if model.tour.focus == .usageEnergy { Color.clear.tourAnchor(spot: .board) } }
         .controlSize(Metrics.controlSize(forScale: scale))
         .onChange(of: page, initial: true) { old, new in
             if old != new { leaving.insert(old) }
@@ -104,7 +94,7 @@ struct ExpandedView: View {
             // Another page kept in its place, closed (`IslandContentStack.keptPage`).
             if panelHiding?.isHidden == true, !model.island.presentation.isOpen { await letExtrasGo() }
         }
-        .background { PanelOpenedOrClosed(opened: buildOthers, closed: letExtrasGo, settings: letOthersGo) }
+        .background { PanelOpenedOrClosed(opened: buildOthers, closed: letExtrasGo) }
     }
 
     /// The panel's other pages built, hidden, once it has opened and settled: one a turn, each in a
@@ -112,7 +102,7 @@ struct ExpandedView: View {
     /// to any of them only shows it.
     private func buildOthers() async {
         try? await Task.sleep(for: .seconds(0.8))
-        for other in model.pickerPages where other != .calendar && !built.contains(other) {
+        for other in model.availablePages where other != .calendar && !built.contains(other) {
             guard !Task.isCancelled, panelHiding?.isHidden != true else { return }
             MainThrift.lowPowerTurn {
                 guard panelHiding?.isHidden != true, !built.contains(other) else { return }
@@ -138,22 +128,7 @@ struct ExpandedView: View {
         }
     }
 
-    /// Settings is open: the other pages go. Each step of a slider there (Scale, Size, a widget's own)
-    /// is drawn by every page built; they are built again once the panel has next been opened.
-    private func letOthersGo() async {
-        try? await Task.sleep(for: .seconds(1.5))
-        guard !Task.isCancelled, built != [page] else { return }
-        MainThrift.lowPowerTurn {
-            guard panelHiding?.isHidden == true, model.island.presentation.isSettings else { return }
-            withoutAnimation {
-                built = [page]
-                leaving.removeAll()
-            }
-            visibility.keep(only: built)
-        }
-    }
-
-    private func isExtra(_ built: ExpandedPage) -> Bool { built != page && !model.pickerPages.contains(built) }
+    private func isExtra(_ built: ExpandedPage) -> Bool { built != page && !model.availablePages.contains(built) }
 
     /// +1: `page` waits on the trailing side of `shown` (after it in the header's order), -1: the leading.
     private static func side(of page: ExpandedPage, from shown: ExpandedPage, in order: [ExpandedPage]) -> CGFloat {
@@ -165,32 +140,28 @@ struct ExpandedView: View {
         // Its files' names black on Clear in Light Mode (`lightClearText`).
         case .shelf: ShelfPage(scale: scale, thumbnails: thumbnails).lightClearText()
         case .whatsNew: WhatsNewPage()
-        case .appInfo: AppInfoPage()
         // Home, the timer's, the battery's and the user's: each a board of widgets.
         default: HomePage(page: page).environment(\.shelfThumbnails, thumbnails)
         }
     }
 }
 
-/// Runs `opened` as the panel is shown, `closed` as it is hidden and `settings` as Settings opens over
-/// it, the one still under way cancelled. A view of its own, so nothing of the panel is evaluated
+/// Runs `opened` as the panel is shown and `closed` as it is hidden, the one still under way cancelled. A view of its own, so nothing of the panel is evaluated
 /// again for it.
 private struct PanelOpenedOrClosed: View {
     let opened: () async -> Void
     let closed: () async -> Void
-    let settings: () async -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.panelHiding) private var panelHiding
 
-    private enum Panel { case shown, hidden, behindSettings }
+    private enum Panel { case shown, hidden }
 
     var body: some View {
-        let panel: Panel = panelHiding?.isHidden != true ? .shown : model.island.presentation.isSettings ? .behindSettings : .hidden
+        let panel: Panel = panelHiding?.isHidden != true ? .shown : .hidden
         Color.clear.task(id: panel) {
             switch panel {
             case .shown: await opened()
             case .hidden: await closed()
-            case .behindSettings: await settings()
             }
         }
     }
@@ -255,9 +226,6 @@ enum PageSlide {
 
         /// How far past its place the top spring (stiffness 300, damping 24) goes, as a share of the move.
         static let maxOvershoot = Motion.overshoot(bounce: 1 - 24 / (2 * 300.0.squareRoot()))
-        /// The same feel as a timing curve, for pictures of it (What's New): a little past, then back.
-        static let duration: TimeInterval = 0.42
-        static let curve: (Double, Double, Double, Double) = (0.3, 1.25, 0.5, 1)
         /// How far the page goes with the fingers where there is no page beyond (rubber-banded),
         /// at the island's scale 1.
         static let fingers: CGFloat = 40

@@ -33,30 +33,9 @@ import Testing
         #expect(told == [full.localizedDescription])
     }
 
-    /// The widget is a control as Wi-Fi is: on while it records, red, never an action.
-    @Test @MainActor func widgetIsAControlOnWhileRecording() {
-        #expect(IslandWidgetKind.screenRecording.control == .screenRecording)
-        #expect(!WidgetControl.screenRecording.isAction)
-        #expect(WidgetControl.screenRecording.status(on: true) == "Recording")
-        let model = AppModel()
-        #expect(!ControlWidget.isOn(.screenRecording, model: model, picture: false))
-        model.recorder.demo(true)
-        #expect(model.recorder.isRecording && ControlWidget.isOn(.screenRecording, model: model, picture: false))
-        #expect(!ControlWidget.isOn(.screenRecording, model: model, picture: true))
-        model.recorder.demo(false)
-        #expect(!model.recorder.isRecording)
-    }
 }
 
 @Suite struct MemoryReadoutTests {
-    @Test @MainActor func megabytesUnderAGigabyteGigabytesAbove() {
-        let locale = Locale(identifier: "en_US")
-        let total: UInt64 = 16 << 30
-        #expect(SystemReadings.memory(512 << 20, of: total, locale: locale).value == "512\u{a0}MB")
-        #expect(SystemReadings.memory(UInt64(9.6 * Double(1 << 30)), of: total, locale: locale).value.hasSuffix("GB"))
-        #expect(SystemReadings.memory(nil, of: total, locale: locale).value == Readouts.nothing)
-        #expect(SystemReadings.memory(1 << 30, of: total, locale: locale).detail == ["16\u{a0}GB Total", "of 16\u{a0}GB"])
-    }
 }
 
 @Suite struct RecordingThumbnailTests {
@@ -79,20 +58,21 @@ import Testing
 }
 
 @Suite struct PageSwipeTests {
+
     /// A swipe turns one page in the picker's order, and stops at either end.
     @Test @MainActor func turnsOnePageAndStopsAtTheEnds() throws {
         let model = AppModel()
-        let pages = model.pickerPages
+        let pages = ExpandedPage.allCases
         try #require(pages.count >= 2)
         model.island.page = pages[0]
         model.controller.turnPage(by: -1)
-        #expect(model.panelPage == pages[0])
+        #expect(model.island.page == pages[0])
         model.controller.turnPage(by: 1)
-        #expect(model.panelPage == pages[1])
+        #expect(model.island.page == pages[1])
         model.island.page = pages[pages.count - 1]
         model.controller.turnPage(by: 1)
-        #expect(model.panelPage == pages[pages.count - 1])
+        #expect(model.island.page == pages[pages.count - 1])
         model.controller.turnPage(by: -1)
-        #expect(model.panelPage == pages[pages.count - 2])
+        #expect(model.island.page == pages[pages.count - 2])
     }
 }

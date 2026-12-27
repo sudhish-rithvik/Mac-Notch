@@ -137,7 +137,7 @@ import SwiftUI
         let growth = IslandPresentation.notchGrowth(from: from, to: to)
         // A level banner out of a pill bounces too (`Motion.levelOpenSpring`): its overshoot is seen
         // the same way.
-        let entersLevel = to.isLevelBanner && !from.isLevelBanner && !from.isOpen
+        let entersLevel = false
         let stretches: [Double]? = (growth == true || entersLevel) && LeanSpring.frozenTime == nil
             ? outlines.map { max(1, Double($0.size.width / max(end.size.width, 1)),
                                  Double($0.size.height / max(end.size.height, 1))) }
@@ -212,10 +212,6 @@ import SwiftUI
                 stretches: stretching ? stretches : nil, clock: shape)
             track.map(IslandRevealMotion.shared.follow)
         }
-        // Settings' own window over the island clips to the same outline (`SettingsWindow`), and its
-        // pages grow out of the notch and go back into it with it.
-        SettingsWindow.current?.followOutline(outlineAnimation, final: shape.path, clock: shape,
-                                              track: to.isSettings || from.isSettings ? track : nil)
         CATransaction.commit()
 
         unmasking.cancel()

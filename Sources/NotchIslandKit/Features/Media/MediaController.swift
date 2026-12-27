@@ -151,14 +151,6 @@ import AppKit
         return showsPlaying ? .pause : .play
     }
 
-    /// Back (negative) or forward by `seconds` from where the track is now, within the track.
-    func skip(by seconds: TimeInterval) {
-        guard let clock else { return }
-        var target = max(clock.position(at: .now) + seconds, 0)
-        if let duration = item?.duration, duration > 0 { target = min(target, max(duration - 1, 0)) }
-        send(.seek(target))
-    }
-
     /// The player found this much elsewhere than thought is no change. Less while words are lit as they are sung (`LyricsCenter`).
     /// A smaller correction that came before is made as that begins: the words ran up to a quarter of a second off until the next.
     @ObservationIgnored var clockTolerance: TimeInterval = 0.25 { didSet { if clockTolerance < oldValue { publish() } } }

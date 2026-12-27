@@ -22,8 +22,6 @@ nonisolated struct LiquidBlob: Sendable, Equatable {
 /// liquid's concave fillets and a neck thinner than the blur parts by itself. Pure: frames can be
 /// drawn and checked without a window.
 nonisolated enum LiquidFlow {
-    /// The blur the shapes merge by: the fillets' size.
-    static let blur: CGFloat = 7
     /// The way out, timed to macOS's card, which comes up ~170 ms after the island hears of an
     /// AirPods change and grows from 93 % over 0.3 s (measured): the drop is on it as it comes
     /// up, overshooting a little. The way back, and a move to where the card really came up.
@@ -69,42 +67,6 @@ nonisolated enum LiquidFlow {
         let radius = min(height / 2 + (end.radius - height / 2) * smoothstep(0.6, 1, clamped), height / 2, width / 2)
         return LiquidBlob(rect: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
                           radius: radius)
-    }
-
-    /// The notch, swollen by `swell` (0…1) as the drop gathers in it or runs back into it; drawn up
-    /// past the screen's top edge, so the blur never rounds the island off there.
-    static func notch(_ notch: CGRect, swell: CGFloat, overdraw: CGFloat) -> Path {
-        let grow = 12 * swell
-        let rect = CGRect(x: notch.minX - grow, y: notch.minY - grow * 0.5, width: notch.width + 2 * grow,
-                          height: notch.height + grow * 0.5 + overdraw)
-        let radius = min(8 + grow, notch.height / 2)
-        return Path(roundedRect: rect, cornerRadii: .init(topLeading: radius, bottomLeading: 0, bottomTrailing: 0, topTrailing: radius),
-                    style: .continuous)
-    }
-
-    /// The neck from the notch's side to the drop, `thickness` wide at its ends and thinner in the
-    /// middle, where it parts as it thins (a chain of discs the blur melts into one).
-    static func neck(notch: CGRect, to drop: CGRect, thickness: CGFloat) -> Path? {
-        guard thickness >= 1 else { return nil }
-        let right = drop.midX >= notch.midX
-        let anchor = CGPoint(x: right ? notch.maxX - notch.height * 0.6 : notch.minX + notch.height * 0.6,
-                             y: notch.maxY - notch.height * 0.45)
-        let end = CGPoint(x: drop.midX, y: drop.midY)
-        let length = hypot(end.x - anchor.x, end.y - anchor.y)
-        let count = max(4, Int(length / 6))
-        var path = Path()
-        for index in 0...count {
-            let s = CGFloat(index) / CGFloat(count)
-            let radius = thickness / 2 * (1 - 0.55 * sin(.pi * s))
-            guard radius > 0.3 else { continue }
-            let center = CGPoint(x: anchor.x + (end.x - anchor.x) * s, y: anchor.y + (end.y - anchor.y) * s)
-            path.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
-        }
-        return path
-    }
-
-    static func path(_ blob: LiquidBlob) -> Path {
-        Path(roundedRect: blob.rect, cornerRadius: max(0, blob.radius), style: .continuous)
     }
 
     static func smoothstep(_ edge0: CGFloat, _ edge1: CGFloat, _ x: CGFloat) -> CGFloat {

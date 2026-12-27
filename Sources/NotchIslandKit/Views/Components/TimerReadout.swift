@@ -13,24 +13,11 @@ struct TickingClock: View {
     /// Counting up: the moment the clock read 0. Counting down: the moment it reaches 0.
     let anchor: Date
     let countsDown: Bool
-    /// Minutes and seconds however long ("120:16", `IslandFormat.minutesClock`), never hours.
-    var minutesOnly = false
-
-    /// Previews (Settings' widget gallery) show the time without ticking.
-    @Environment(\.isWidgetPreview) private var isPreview
 
     var body: some View {
-        if isPreview {
-            Text(format(Self.value(at: .now, anchor: anchor, countsDown: countsDown)))
-        } else {
-            PanelTimelineView(.periodic(from: phase, by: 1)) { context in
-                Text(format(Self.value(at: context.date, anchor: anchor, countsDown: countsDown)))
-            }
+        PanelTimelineView(.periodic(from: phase, by: 1)) { context in
+            Text(IslandFormat.clock(Self.value(at: context.date, anchor: anchor, countsDown: countsDown)))
         }
-    }
-
-    private func format(_ seconds: TimeInterval) -> String {
-        minutesOnly ? IslandFormat.minutesClock(seconds) : IslandFormat.clock(seconds)
     }
 
     /// A tick boundary in the past: the shown second changes exactly a whole number of seconds
@@ -66,8 +53,6 @@ struct TickingValue<Content: View>: View {
     private let still: TimeInterval
     private let content: (TimeInterval) -> Content
 
-    @Environment(\.isWidgetPreview) private var isPreview
-
     /// What is left, rounded up: 0:01 until it actually reaches zero.
     init(countdown: CountdownState, @ViewBuilder content: @escaping (TimeInterval) -> Content) {
         countsDown = true
@@ -99,12 +84,8 @@ struct TickingValue<Content: View>: View {
 
     var body: some View {
         if let anchor {
-            if isPreview {
-                content(TickingClock.value(at: .now, anchor: anchor, countsDown: countsDown))
-            } else {
-                PanelTimelineView(.periodic(from: anchor.addingTimeInterval(-TickingClock.phaseLead), by: 1)) { context in
-                    content(TickingClock.value(at: context.date, anchor: anchor, countsDown: countsDown))
-                }
+            PanelTimelineView(.periodic(from: anchor.addingTimeInterval(-TickingClock.phaseLead), by: 1)) { context in
+                content(TickingClock.value(at: context.date, anchor: anchor, countsDown: countsDown))
             }
         } else {
             content(still)
@@ -114,18 +95,16 @@ struct TickingValue<Content: View>: View {
 
 struct CountdownReadout: View {
     let state: CountdownState
-    /// Minutes and seconds however long ("120:16"), never hours (the timer widget without them).
-    var minutesOnly = false
 
     var body: some View {
         switch state {
         case .running(let endDate, _):
-            TickingClock(anchor: endDate, countsDown: true, minutesOnly: minutesOnly)
+            TickingClock(anchor: endDate, countsDown: true)
         case .paused(let remaining, _):
             // Rounded up, as a running countdown shows it: 0:01 until it actually reaches zero.
-            Text(minutesOnly ? IslandFormat.minutesClock(remaining.rounded(.up)) : IslandFormat.clock(remaining.rounded(.up)))
+            Text(IslandFormat.clock(remaining.rounded(.up)))
         case .idle, .finished:
-            Text(minutesOnly ? IslandFormat.minutesClock(0) : IslandFormat.clock(0))
+            Text(IslandFormat.clock(0))
         }
     }
 }

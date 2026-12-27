@@ -54,11 +54,6 @@ import Foundation
         for name in watched.keys { remove(name) }
     }
 
-    var diagnosticsSummary: String {
-        watched.isEmpty ? "not watching" : watched.map { "\(AirPodsInfo.kind(of: $0.key)): \($0.value.mode.map { String(describing: $0) } ?? "?")" }
-            .sorted().joined(separator: ", ")
-    }
-
     private func check(_ name: String) {
         guard var entry = watched[name], let mode = Self.mode(of: entry.device), mode != entry.mode else { return }
         let first = entry.mode == nil

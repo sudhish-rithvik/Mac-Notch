@@ -97,14 +97,6 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: next.file(for: key).path))
     }
 
-    @Test func nothingIsWorkedOutAheadWhileNeitherCardFlows() {
-        #expect(LiquidCard.flowingCards(volume: false, airPods: false).isEmpty)
-        #expect(LiquidCard.flowingCards(volume: true, airPods: false) == [.volume])
-        #expect(LiquidCard.flowingCards(volume: false, airPods: true) == [.airPods])
-        #expect(LiquidCard.flowingCards(volume: true, airPods: true) == [.volume, .airPods])
-        #expect(LiquidCard.prewarmMoves(cards: [], towards: window, metrics: metrics).isEmpty)
-    }
-
     /// `NI_BENCH=1`: the four moves `prewarm` works out, traced and kept (a first launch) against
     /// read back (every launch after).
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NI_BENCH"] == "1"))
@@ -121,5 +113,11 @@ import Testing
         let bytes = moves.compactMap { try? FileManager.default.attributesOfItem(atPath: store.file(for: $0.key).path)[.size] as? Int }
             .reduce(0, +)
         print("BENCH liquid prewarm: cold \(cold), cached \(cached.min()!) (best of 5), \(bytes / 1024) KB on disk for \(moves.count) moves")
+    }
+
+    @Test func nothingIsWorkedOutAheadWhileNoCardFlows() {
+        #expect(LiquidCard.flowingCards(airPods: false).isEmpty)
+        #expect(LiquidCard.flowingCards(airPods: true) == [.airPods])
+        #expect(LiquidCard.prewarmMoves(cards: [], towards: window, metrics: metrics).isEmpty)
     }
 }

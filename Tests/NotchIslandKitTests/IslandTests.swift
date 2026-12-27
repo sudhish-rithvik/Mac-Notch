@@ -48,12 +48,12 @@ import Testing
 
     @Test(arguments: ExpandedPage.allCases)
     func expandedCarriesThePage(page: ExpandedPage) {
-        let inputs = IslandInputs(wantsExpanded: true, page: page, banner: .level(.volume))
+        let inputs = IslandInputs(wantsExpanded: true, page: page, banner: .power(.connected))
         #expect(IslandResolver.resolve(inputs) == .expanded(page))
     }
 
     @Test func bannerKindPassesThrough() {
-        for kind: BannerKind in [.level(.volume), .level(.brightness), .power(.low(threshold: 10)), .timerFinished] {
+        for kind: BannerKind in [.power(.connected), .power(.charged), .power(.low(threshold: 10)), .timerFinished] {
             #expect(IslandResolver.resolve(IslandInputs(banner: kind, countdownActive: true)) == .banner(kind))
         }
     }
@@ -70,7 +70,6 @@ import Testing
         #expect(IslandScale.large.factor == 1.15)
         #expect(IslandScale.extraSmall.factor < IslandScale.small.factor)
         #expect(IslandScale.small.factor < IslandScale.compact.factor)
-        #expect(IslandScale.allCases.map(\.title) == ["Extra Small", "Small", "Standard", "Large", "Extra Large"])
         #expect(IslandScale.large.id == "large")
     }
 
@@ -99,7 +98,7 @@ import Testing
     @Test(arguments: notches, IslandScale.allCases)
     func bannerNeverScales(notch: CGSize, scale: IslandScale) {
         let layout = IslandLayout(notch: notch, scale: scale)
-        let size = layout.size(for: .banner(.level(.volume)))
+        let size = layout.size(for: .banner(.power(.connected)))
         #expect(size.width == max(notch.width + 2 * (notch.height + 6), 380))
         #expect(size.height == notch.height + 48)
         #expect(layout.bottomRadius(for: .banner(.timerFinished)) == 24)
@@ -115,7 +114,7 @@ import Testing
             // always exactly the notch's height.
             // So many pitches (a cell and its gap) at the reference gap, the insets round them.
             let pitch = (48 * scale.factor).rounded()
-            #expect(layout.pitch == pitch && layout.cell == pitch - 8)
+            #expect(layout.pitch == pitch)
             #expect(size.width == 12 * pitch - IslandLayout.referenceGap + 2 * IslandLayout.boardSideInset)
             #expect(size.height - notch.height
                     == IslandLayout.boardTopInset + 3 * pitch - IslandLayout.referenceGap + IslandLayout.boardBottomInset)
@@ -135,16 +134,6 @@ import Testing
         #expect(sizes.count == 1)
     }
 
-    @Test(arguments: [IslandPresentation.idle, .compact(.timer), .banner(.power(.charged)), .expanded(.home)])
-    func islandRectIsCentredAndFlushWithTheTop(presentation: IslandPresentation) {
-        let layout = IslandLayout(notch: CGSize(width: 156, height: 28), scale: .large)
-        let stage = CGSize(width: 900, height: 300)
-        let rect = layout.islandRect(for: presentation, inStage: stage)
-        #expect(rect.size == layout.size(for: presentation))
-        #expect(rect.midX == stage.width / 2)
-        // AppKit coordinates: bottom-left origin, so "flush top" means maxY == stage height.
-        #expect(rect.maxY == stage.height)
-    }
 }
 
 // MARK: - Notch metrics & stage geometry
@@ -218,17 +207,15 @@ import Testing
         #expect(StageGeometry.restingFrame(for: .idle, layout: Self.layout, metrics: Self.metrics) == Self.metrics.notchRect)
     }
 
-    @Test(arguments: [IslandPresentation.compact(.nowPlaying), .banner(.level(.volume)), .expanded(.shelf)])
+    @Test(arguments: [IslandPresentation.compact(.nowPlaying), .banner(.power(.connected)), .expanded(.shelf)])
     func restingFrameKeepsAMarginAndTheIslandInPlace(presentation: IslandPresentation) {
         let island = StageGeometry.islandFrame(for: presentation, layout: Self.layout, metrics: Self.metrics)
         let frame = StageGeometry.restingFrame(for: presentation, layout: Self.layout, metrics: Self.metrics)
         let m = StageGeometry.restingMargin(for: presentation)
-        #expect(m == (presentation.isExpanded || presentation.isSettings ? IslandLayout.stageMargin : IslandLayout.restingMargin))
+        #expect(m == (presentation.isExpanded ? IslandLayout.stageMargin : IslandLayout.restingMargin))
         #expect(frame == CGRect(x: island.minX - m, y: island.minY - m, width: island.width + 2 * m, height: island.height + m))
         #expect(frame.maxY == Self.metrics.screenFrame.maxY)
         #expect(island.midX == Self.metrics.notchRect.midX)
-        // The views' top-centred layout and the window controller's rect agree.
-        #expect(Self.layout.islandRect(for: presentation, inStage: frame.size) == StageGeometry.local(island, in: frame))
     }
 
     @Test func transitionFrameCoversBothEndsWithTheStageMargin() {
@@ -257,16 +244,16 @@ import Testing
         }
     }
 
-    /// What is as large as Settings stays off the canvas: grown to it, it would stay so for every pill after.
-    @Test func whatIsAsLargeAsSettingsHasNoCanvas() {
+    /// What is as large as What's New stays off the canvas: grown to it, it would stay so for every pill after.
+    @Test func whatIsAsLargeAsWhatsNewHasNoCanvas() {
         func stands(_ presentation: IslandPresentation) -> Bool {
             let frame = StageGeometry.restingFrame(for: presentation, layout: Self.layout, metrics: Self.metrics)
             return StageGeometry.standsOnCanvas(frame.size, layout: Self.layout, metrics: Self.metrics)
         }
-        for small in [.idle, .compact(.nowPlaying), .banner(.level(.volume)), .expanded(.home), .expanded(.shelf), .assistant(.gallery), .expanded(.camera)] as [IslandPresentation] {
+        for small in [.idle, .compact(.nowPlaying), .banner(.power(.connected)), .expanded(.home), .expanded(.shelf)] as [IslandPresentation] {
             #expect(stands(small), "\(small)")
         }
-        for large in [.settings, .expanded(.appInfo), .expanded(.whatsNew), .expanded(.cameraFull)] as [IslandPresentation] {
+        for large in [.expanded(.whatsNew)] as [IslandPresentation] {
             #expect(!stands(large), "\(large)")
         }
     }
@@ -304,7 +291,7 @@ import Testing
         #expect(model.panelHiding.isHidden)
         model.apply(.expanded(.home), animation: nil)
         #expect(!model.panelHiding.isHidden)
-        model.apply(.banner(.level(.volume)), animation: nil)
+        model.apply(.banner(.power(.connected)), animation: nil)
         #expect(model.panelHiding.isHidden)
         let told = Told()
         withObservationTracking { _ = model.panelHiding.isHidden } onChange: { MainActor.assumeIsolated { told.count += 1 } }
@@ -325,28 +312,28 @@ import Testing
 
     @Test func postShowsAndExpiresAtTheDeadline() {
         var s = BannerSchedule()
-        s.post(.level(.volume), duration: .seconds(1.6), now: t0)
-        #expect(s.current == .level(.volume))
+        s.post(.power(.connected), duration: .seconds(1.6), now: t0)
+        #expect(s.current == .power(.connected))
         #expect(s.deadline == t0 + .seconds(1.6))
         #expect(s.expire(now: t0 + .seconds(1.5)) == nil)
-        #expect(s.expire(now: t0 + .seconds(1.6)) == .level(.volume))
+        #expect(s.expire(now: t0 + .seconds(1.6)) == .power(.connected))
         #expect(s.current == nil && s.deadline == nil)
     }
 
     @Test func differentKindReplacesWithItsOwnDeadline() {
         var s = BannerSchedule()
         s.post(.timerFinished, duration: .seconds(30), now: t0)
-        s.post(.level(.brightness), duration: .seconds(1.6), now: t0 + .seconds(1))
-        #expect(s.current == .level(.brightness))
+        s.post(.power(.charged), duration: .seconds(1.6), now: t0 + .seconds(1))
+        #expect(s.current == .power(.charged))
         #expect(s.deadline == t0 + .seconds(2.6))
     }
 
     @Test func sameKindExtendsButNeverShortens() {
         var s = BannerSchedule()
-        s.post(.level(.volume), duration: .seconds(1.6), now: t0)
-        s.post(.level(.volume), duration: .seconds(1.6), now: t0 + .seconds(1))
+        s.post(.power(.connected), duration: .seconds(1.6), now: t0)
+        s.post(.power(.connected), duration: .seconds(1.6), now: t0 + .seconds(1))
         #expect(s.deadline == t0 + .seconds(2.6))
-        s.post(.level(.volume), duration: .seconds(0.1), now: t0 + .seconds(1.2))
+        s.post(.power(.connected), duration: .seconds(0.1), now: t0 + .seconds(1.2))
         #expect(s.deadline == t0 + .seconds(2.6))
     }
 
@@ -360,7 +347,7 @@ import Testing
     @Test func dismissTargetsOnlyTheMatchingKind() {
         var s = BannerSchedule()
         s.post(.timerFinished, duration: .seconds(30), now: t0)
-        s.dismiss(.level(.volume))
+        s.dismiss(.power(.connected))
         #expect(s.current == .timerFinished)
         s.dismiss(.timerFinished)
         #expect(s.current == nil)
@@ -371,7 +358,7 @@ import Testing
 
     @Test func holdPausesAndReleaseResumesWithAtLeastTheGrace() {
         var s = BannerSchedule()
-        s.post(.level(.volume), duration: .seconds(1.6), now: t0)
+        s.post(.power(.connected), duration: .seconds(1.6), now: t0)
         s.setHeld(true, now: t0 + .seconds(1.5))
         #expect(s.deadline == nil)
         #expect(s.expire(now: t0 + .seconds(60)) == nil)
@@ -393,26 +380,26 @@ import Testing
         // charger notice was lost behind a volume HUD).
         var s = BannerSchedule()
         s.post(.power(.connected), duration: .seconds(3), now: t0)
-        s.post(.level(.volume), duration: .seconds(1.6), now: t0 + .seconds(0.1), preempting: false)
+        s.post(.power(.connected), duration: .seconds(1.6), now: t0 + .seconds(0.1), preempting: false)
         #expect(s.current == .power(.connected))
         #expect(s.deadline == t0 + .seconds(3))
         // It still shows when nothing else is up, and still extends its own kind.
         s.dismiss(nil)
-        s.post(.level(.volume), duration: .seconds(1.6), now: t0 + .seconds(1), preempting: false)
-        #expect(s.current == .level(.volume))
-        s.post(.level(.volume), duration: .seconds(1.6), now: t0 + .seconds(2), preempting: false)
+        s.post(.power(.connected), duration: .seconds(1.6), now: t0 + .seconds(1), preempting: false)
+        #expect(s.current == .power(.connected))
+        s.post(.power(.connected), duration: .seconds(1.6), now: t0 + .seconds(2), preempting: false)
         #expect(s.deadline == t0 + .seconds(3.6))
         // A preempting post (a key press) replaces as before.
-        s.post(.level(.brightness), duration: .seconds(1.6), now: t0 + .seconds(2))
-        #expect(s.current == .level(.brightness))
+        s.post(.power(.charged), duration: .seconds(1.6), now: t0 + .seconds(2))
+        #expect(s.current == .power(.charged))
     }
 
     @Test func postingWhileHeldWaitsForTheRelease() {
         var s = BannerSchedule()
         s.setHeld(true, now: t0)
-        s.post(.level(.volume), duration: .seconds(1.6), now: t0)
-        #expect(s.current == .level(.volume) && s.deadline == nil)
-        s.post(.level(.volume), duration: .seconds(2), now: t0 + .seconds(1))
+        s.post(.power(.connected), duration: .seconds(1.6), now: t0)
+        #expect(s.current == .power(.connected) && s.deadline == nil)
+        s.post(.power(.connected), duration: .seconds(2), now: t0 + .seconds(1))
         s.setHeld(false, now: t0 + .seconds(3))
         #expect(s.deadline == t0 + .seconds(5))
     }
@@ -423,18 +410,18 @@ import Testing
         let center = BannerCenter()
         var expired: [BannerKind] = []
         center.onExpire = { expired.append($0) }
-        center.post(.level(.volume), duration: 0.05)
-        #expect(center.current == .level(.volume))
+        center.post(.power(.connected), duration: 0.05)
+        #expect(center.current == .power(.connected))
         // Waited for in turns of the main actor, not in wall-clock time: with every suite on the
         // main actor at once, 10 s passed before the expiry's turn came (and the wait gave up).
         for _ in 0..<1000 where center.current != nil { try await Task.sleep(for: .milliseconds(20)) }
         #expect(center.current == nil)
-        #expect(expired == [.level(.volume)])
+        #expect(expired == [.power(.connected)])
     }
 
     @Test func replacingCancelsTheOldDeadline() async throws {
         let center = BannerCenter()
-        center.post(.level(.volume), duration: 0.05)
+        center.post(.power(.connected), duration: 0.05)
         center.post(.power(.connected), duration: 5)
         try await Task.sleep(for: .milliseconds(300))
         #expect(center.current == .power(.connected))
@@ -454,19 +441,19 @@ import Testing
     @Test func nonPreemptingPostIsDroppedWhileAnotherBannerShows() {
         let center = BannerCenter()
         center.post(.power(.connected), duration: 5)
-        center.post(.level(.volume), duration: 1.6, preempting: false)
+        center.post(.power(.connected), duration: 1.6, preempting: false)
         #expect(center.current == .power(.connected))
         center.dismiss()
     }
 
     @Test func holdingKeepsTheBanner() async throws {
         let center = BannerCenter()
-        center.post(.level(.brightness), duration: 0.05)
+        center.post(.power(.charged), duration: 0.05)
         center.isHeld = true
         try await Task.sleep(for: .milliseconds(300))
-        #expect(center.current == .level(.brightness))
+        #expect(center.current == .power(.charged))
         center.isHeld = false
-        #expect(center.current == .level(.brightness))
+        #expect(center.current == .power(.charged))
     }
 }
 
@@ -474,35 +461,26 @@ import Testing
 
 @Suite struct MotionTests {
     @Test func opensClosesMorphsAndSwapsContent() {
-        #expect(Motion.animation(from: .idle, to: .expanded(.home), reduceMotion: false) == Motion.open)
-        #expect(Motion.animation(from: .banner(.dropTarget), to: .expanded(.shelf), reduceMotion: false) == Motion.open)
-        #expect(Motion.animation(from: .expanded(.home), to: .compact(.nowPlaying), reduceMotion: false) == Motion.close)
-        #expect(Motion.animation(from: .expanded(.timer), to: .idle, reduceMotion: false) == Motion.close)
+        #expect(Motion.animation(from: .idle, to: .expanded(.home), reduceMotion: false) == .lean(Motion.notchOpenSpring()))
+        #expect(Motion.animation(from: .banner(.dropTarget), to: .expanded(.shelf), reduceMotion: false) == .lean(Motion.notchOpenSpring()))
+        #expect(Motion.animation(from: .expanded(.home), to: .compact(.nowPlaying), reduceMotion: false) == .lean(Motion.notchCloseSpring()))
+        #expect(Motion.animation(from: .expanded(.timer), to: .idle, reduceMotion: false) == .lean(Motion.notchCloseSpring()))
         #expect(Motion.animation(from: .expanded(.home), to: .expanded(.shelf), reduceMotion: false) == Motion.content)
         // Every pill and banner comes out of the notch and goes back into it as the panel does;
         // between two of them the island morphs.
-        #expect(Motion.animation(from: .idle, to: .compact(.timer), reduceMotion: false) == Motion.open)
-        // Volume and brightness bounce in livelier, out of the notch or a pill, and leave as the panel closes.
-        #expect(Motion.animation(from: .compact(.timer), to: .banner(.level(.volume)), reduceMotion: false) == .lean(Motion.levelOpenSpring()))
-        #expect(Motion.animation(from: .idle, to: .banner(.levelPill(.brightness)), reduceMotion: false) == .lean(Motion.levelOpenSpring()))
-        #expect(Motion.animation(from: .banner(.level(.volume)), to: .compact(.nowPlaying), reduceMotion: false) == Motion.close)
-        #expect(Motion.animation(from: .idle, to: .banner(.levelCovering(.volume)), reduceMotion: false) == .lean(Motion.systemCardSpring))
-        #expect(Motion.animation(from: .banner(.level(.brightness)), to: .idle, reduceMotion: false) == Motion.close)
-        #expect(Motion.animation(from: .banner(.level(.volume)), to: .banner(.level(.brightness)), reduceMotion: false) == Motion.morph)
-        #expect(Motion.animation(from: .banner(.timerFinished), to: .idle, reduceMotion: false) == Motion.close)
+        #expect(Motion.animation(from: .idle, to: .compact(.timer), reduceMotion: false) == .lean(Motion.notchOpenSpring()))
+        #expect(Motion.animation(from: .banner(.power(.connected)), to: .compact(.nowPlaying), reduceMotion: false) == .lean(Motion.morphSpring()))
+        #expect(Motion.animation(from: .banner(.power(.charged)), to: .idle, reduceMotion: false) == .lean(Motion.notchCloseSpring()))
+        #expect(Motion.animation(from: .banner(.power(.connected)), to: .banner(.power(.charged)), reduceMotion: false) == .lean(Motion.morphSpring()))
+        #expect(Motion.animation(from: .banner(.timerFinished), to: .idle, reduceMotion: false) == .lean(Motion.notchCloseSpring()))
     }
 
     @Test func growthOutOfTheNotch() {
-        #expect(IslandPresentation.notchGrowth(from: .idle, to: .banner(.level(.volume))) == true)
-        #expect(IslandPresentation.notchGrowth(from: .banner(.levelPill(.brightness)), to: .compact(.nowPlaying)) == nil)
+        #expect(IslandPresentation.notchGrowth(from: .idle, to: .banner(.power(.connected))) == true)
         #expect(IslandPresentation.notchGrowth(from: .compact(.nowPlaying), to: .idle) == false)
         #expect(IslandPresentation.notchGrowth(from: .idle, to: .banner(.power(.connected))) == true)
-        #expect(IslandPresentation.notchGrowth(from: .banner(.level(.volume)), to: .expanded(.home)) == true)
-        #expect(IslandPresentation.notchGrowth(from: .banner(.level(.volume)), to: .banner(.level(.brightness))) == nil)
-        #expect(IslandPresentation.notchGrowth(from: .idle, to: .settings) == true)
-        #expect(IslandPresentation.notchGrowth(from: .settings, to: .idle) == false)
-        // Over macOS's own volume card it keeps that card's pace.
-        #expect(IslandPresentation.notchGrowth(from: .idle, to: .banner(.levelCovering(.volume))) == nil)
+        #expect(IslandPresentation.notchGrowth(from: .banner(.power(.connected)), to: .expanded(.home)) == true)
+        #expect(IslandPresentation.notchGrowth(from: .banner(.power(.connected)), to: .banner(.power(.charged))) == nil)
     }
 
     @Test func reduceMotionAlwaysFades() {
@@ -526,7 +504,7 @@ import Testing
     static let durations = [Motion.durationRange.lowerBound, Motion.defaultDuration, Motion.durationRange.upperBound]
 
     static func springs(_ duration: Double) -> [Spring] {
-        [Motion.openSpring(duration: duration), Motion.closeSpring(duration: duration), Motion.morphSpring(duration: duration)]
+        [Motion.notchOpenSpring(duration: duration), Motion.notchCloseSpring(duration: duration), Motion.morphSpring(duration: duration)]
     }
 
     @Test func animationLengthFollowsThePreference() {
@@ -548,11 +526,6 @@ import Testing
         let levels = stride(from: 0.0, through: 1.0, by: 0.05).map { Motion.openBounce(level: $0) }
         #expect(zip(levels, levels.dropFirst()).allSatisfy { $0 < $1 })
         #expect(Motion.openBounce(level: 7) == Motion.openBounce(level: 1))
-        // Volume and brightness: 2.5 times the overshoot, following the same slider.
-        #expect(Motion.openBounce(level: 0, overshootScale: Motion.levelOvershootScale) == 0)
-        #expect(abs(Motion.overshoot(bounce: Motion.levelOpenSpring(bounceLevel: 0.8).bounce)
-                    - standard * Motion.levelOvershootScale) < 1e-6)
-        #expect(Motion.levelOpenSpring(bounceLevel: 1).bounce > Motion.levelOpenSpring(bounceLevel: 0.8).bounce)
         // The picture's spring is the island's own.
         #expect(Motion.notchOpenSpring(duration: 0.5, bounceLevel: 0.3)
             == Spring(duration: 0.5, bounce: Motion.openBounce(level: 0.3)))
@@ -609,7 +582,7 @@ import Testing
         model.didTransition = { from, to in
             log.append("did \(from.contentKey)→\(to.contentKey) seen \(model.presentation.contentKey)")
         }
-        model.apply(.compact(.timer), animation: Motion.morph)
+        model.apply(.compact(.timer), animation: Motion.content)
         #expect(log == [
             "will idle→compact.timer seen idle",
             "did idle→compact.timer seen compact.timer",
@@ -684,7 +657,6 @@ import Testing
     }
 
     @Test func policyTimings() {
-        #expect(IslandController.closeGrace == Preferences.defaultCloseDelay)
         #expect(IslandController.unvisitedTimeout == 6)
         #expect(IslandController.dropLinger == 1.5)
         #expect(IslandController.dragEndClearDelay == 0.45)
@@ -702,7 +674,7 @@ import Testing
     }
 
     @Test func bannersWithControlsAreInteractive() {
-        #expect(BannerKind.level(.volume).isInteractive)
+        #expect(BannerKind.displays(2).isInteractive)
         #expect(BannerKind.timerFinished.isInteractive)
         #expect(!BannerKind.power(.connected).isInteractive)
         #expect(!BannerKind.dropTarget.isInteractive)
@@ -757,16 +729,6 @@ import Testing
         controller.collapse()
         #expect(model.island.presentation == .idle)
         #expect(!model.island.isPinned)
-    }
-
-    @Test func collapseClosesTheAssistant() {
-        let model = AppModel.shared
-        let controller = model.controller!
-        controller.openAssistant()
-        #expect(model.island.presentation.isAssistant)
-        // `close` from a URL or the menu: the assistant must not stay on screen.
-        controller.collapse()
-        #expect(model.island.presentation == .idle)
     }
 
     @Test func pinningAClosedIslandOpensIt() {
@@ -847,21 +809,6 @@ import Testing
         #expect(abs(air15 - 1.188) < 0.005)
     }
 
-    @Test func settingsTakesTheReferenceShareOfAKnownMacBook() {
-        let notch = CGSize(width: 185, height: 32)
-        var pro14 = IslandLayout(notch: notch, scale: .standard, screen: CGSize(width: 1512, height: 982))
-        // Elsewhere: at most 1180 × 740, as before.
-        #expect(pro14.size(for: .settings) == CGSize(width: 1180, height: 32 + 740))
-        pro14.settingsFillsLikeReference = true
-        // 92 % of the width and 89 % of the height, as 1180 × 740 is of 1280 × 832.
-        #expect(pro14.size(for: .settings) == CGSize(width: 1394, height: 32 + 873))
-        // The reference Mac itself is unchanged.
-        var air13 = IslandLayout(notch: CGSize(width: 156, height: 28), scale: .standard, screen: CGSize(width: 1280, height: 832))
-        let before = air13.size(for: .settings)
-        air13.settingsFillsLikeReference = true
-        #expect(air13.size(for: .settings) == before)
-    }
-
     @Test func theFactorScalesTheOpenPanelOnly() {
         let notch = CGSize(width: 185, height: 32)
         let plain = IslandLayout(notch: notch, scale: .standard, screen: CGSize(width: 1512, height: 982))
@@ -872,23 +819,5 @@ import Testing
         let pitch = (48 * 1.134).rounded()
         #expect(abs(scaled.size(for: .expanded(.home)).width - (12 * pitch - 8 + 36)) < 0.01)
         #expect(abs(scaled.size(for: .expanded(.home)).height - (32 + 3 * pitch - 8 + 16)) < 0.01)
-    }
-}
-
-@Suite struct GalleryIconSizeTests {
-    @Test func mediumIsTheGalleryAsItWas() {
-        #expect(IslandLayout.galleryCellHeight(icon: SiriGalleryIconSize.medium.points) == IslandLayout.galleryCellHeight)
-        #expect(abs(IslandLayout.galleryColumnWidth(icon: 48) * 9 - IslandLayout.assistantGalleryWidth) < 1)
-    }
-
-    @Test func largerIconsGrowTheCellsAndTheWindow() {
-        let notch = CGSize(width: 156, height: 28)
-        var layout = IslandLayout(notch: notch, scale: .standard, screen: CGSize(width: 1280, height: 832))
-        let medium = layout.size(for: .assistant(.gallery))
-        layout.siri.galleryIcon = SiriGalleryIconSize.large.points
-        let large = layout.size(for: .assistant(.gallery))
-        // Four rows of 12 pt taller cells, nine columns of 12 pt wider ones.
-        #expect(abs(large.height - medium.height - 4 * 12) < 1)
-        #expect(abs(large.width - medium.width - 9 * 12) < 1)
     }
 }

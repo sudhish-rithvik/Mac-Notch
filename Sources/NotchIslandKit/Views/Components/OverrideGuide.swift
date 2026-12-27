@@ -7,8 +7,6 @@ import SwiftUI
 /// entitlement for assistive technology) to a list of its own, "System & App Protection Override". No question comes up for it any more, and
 /// an app that asks is not put into it: the user adds it by hand.
 nonisolated enum OverrideLabels {
-    static let list = label("ACCESSIBILITY", "System & App Protection Override")
-    static let recentlyRequested = label("ACCESSIBILITY_ADD_MENU_RECENTLY_REQUESTED", "Recently Requested")
     static let chooseApp = label("ACCESSIBILITY_ADD_MENU_CHOOSE_APP", "Choose App…")
     static let override = label("ACCESSIBILITY_ADD_BYPASS", "Override System Protections")
     static let ok = label("BYPASS_APPROVAL_OK", "OK")
@@ -46,8 +44,6 @@ final class OverrideGuide: NSPanel {
     /// Looks without System Settings in sight: it takes a moment to open, and one to be sure that it is gone.
     nonisolated static let looksGone = 10
     nonisolated static let looksAtMost = 1200
-
-    static var isShown: Bool { current != nil }
 
     static func show() {
         guard current == nil else { return }
@@ -149,7 +145,7 @@ final class OverrideGuide: NSPanel {
 
     /// The window of System Settings that is in sight, in AppKit's coordinates.
     private static func systemSettingsFrame() -> CGRect? {
-        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: PermissionsSection.systemSettingsID).first,
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first,
               let top = NSScreen.screens.first?.frame.maxY else { return nil }
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
         let frames = list.compactMap { window -> CGRect? in

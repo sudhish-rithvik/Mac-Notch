@@ -83,37 +83,6 @@ nonisolated final class SMC: @unchecked Sendable {
         return Self.text(Self.get(output, Offset.key))
     }
 
-    // MARK: Writing (root only)
-
-    /// Writes `bytes` (as many as the key holds) to `key`. False where the SMC refused: not root,
-    /// or a key it does not let anyone set.
-    @discardableResult func write(_ key: String, bytes: [UInt8]) -> Bool {
-        result(ofWriting: key, bytes: bytes) == Self.success
-    }
-
-    static let success: UInt8 = 0
-
-    /// The SMC's answer to a write: 0 taken, 0x82 refused (macOS holds the fans), 0x84 no such key,
-    /// 0x87 the wrong size; nil where the call itself failed (not root).
-    func result(ofWriting key: String, bytes: [UInt8]) -> UInt8? {
-        guard let code = Self.code(key) else { return nil }
-        lock.lock()
-        defer { lock.unlock() }
-        guard let info = info(code) else { return 0x84 }
-        var input = Self.blank()
-        Self.put(&input, Offset.key, code)
-        Self.put(&input, Offset.dataSize, info.size)
-        input[Offset.data8] = Command.writeBytes.rawValue
-        for (index, byte) in bytes.prefix(min(Int(info.size), 32)).enumerated() { input[Offset.bytes + index] = byte }
-        return call(input).map { $0[Offset.result] }
-    }
-
-    /// Writes `number` to `key` in the key's own type.
-    @discardableResult func write(_ key: String, number: Double) -> Bool {
-        guard let type = read(key)?.type, let bytes = Self.encode(number, type: type) else { return false }
-        return write(key, bytes: bytes)
-    }
-
     // MARK: Values
 
     static func decode(_ value: Value) -> Double? {
@@ -131,20 +100,6 @@ nonisolated final class SMC: @unchecked Sendable {
         case "ui8 ", "ui16", "ui32":
             guard !bytes.isEmpty else { return nil }
             return Double(bytes.reduce(UInt64(0)) { $0 << 8 | UInt64($1) })
-        default:
-            return nil
-        }
-    }
-
-    static func encode(_ number: Double, type: String) -> [UInt8]? {
-        switch type {
-        case "flt ":
-            return withUnsafeBytes(of: Float(number)) { Array($0) }
-        case "fpe2":
-            let value = min(max(Int(number.rounded()), 0), 16383)
-            return [UInt8(value >> 6), UInt8((value << 2) & 0xff)]
-        case "ui8 ":
-            return [UInt8(min(max(Int(number.rounded()), 0), 255))]
         default:
             return nil
         }

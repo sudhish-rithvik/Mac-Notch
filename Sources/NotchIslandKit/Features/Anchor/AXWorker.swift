@@ -140,12 +140,6 @@ actor AXWorker {
         return frame(window.element)
     }
 
-    /// Puts the app in front through Accessibility: works from an app that is not active itself
-    /// (macOS 14's cooperative activation ignores `NSRunningApplication.activate` from one).
-    func makeFrontmost(pid: pid_t) {
-        AXUIElementSetAttributeValue(application(pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-    }
-
     // MARK: Observing
 
     /// What the anchor hears about a held window, and about its app.
@@ -153,10 +147,6 @@ actor AXWorker {
                                       kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification]
     static let applicationNotifications = [kAXApplicationHiddenNotification, kAXApplicationShownNotification,
                                            kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification]
-    /// What the cover watch hears from the app in front: its windows coming, going and moving.
-    static let coverNotifications = [kAXWindowMovedNotification, kAXWindowResizedNotification, kAXWindowCreatedNotification,
-                                     kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
-                                     kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification]
 
     /// One observer on the window's app: the window's own notifications, and the app's. It
     /// delivers on the main run loop to `callback`, with `context` as its refcon.
@@ -166,16 +156,6 @@ actor AXWorker {
         for name in Self.windowNotifications { AXObserverAddNotification(observer, window.element, name as CFString, context) }
         let app = application(pid)
         for name in Self.applicationNotifications { AXObserverAddNotification(observer, app, name as CFString, context) }
-        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
-        return AXObserverRef(observer: observer)
-    }
-
-    /// An observer on an app's windows as a whole (the cover watch).
-    func observeWindows(pid: pid_t, callback: AXObserverCallback, context: UnsafeMutableRawPointer) -> AXObserverRef? {
-        var observer: AXObserver?
-        guard AXObserverCreate(pid, callback, &observer) == .success, let observer else { return nil }
-        let app = application(pid)
-        for name in Self.coverNotifications { AXObserverAddNotification(observer, app, name as CFString, context) }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         return AXObserverRef(observer: observer)
     }
@@ -217,25 +197,5 @@ actor AXWorker {
     func frame(ofServerWindow id: CGWindowID) -> CGRect? {
         let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []
         return list.first.flatMap { $0[kCGWindowBounds as String] as? NSDictionary }.flatMap { CGRect(dictionaryRepresentation: $0) }
-    }
-
-    /// The share of the window's area under the ordinary windows in front of it (ours left out:
-    /// the island and the live copy lie over it on purpose), and whether it is on this space at all.
-    ///
-    /// A window completely under others drops out of the window server's on-screen list, just as
-    /// one on another space does; the app's own window list (current space only) tells them apart:
-    /// still in it, the window is entirely covered.
-    func cover(of id: CGWindowID, window: AXWindowRef, pid: pid_t, own: pid_t) -> (share: Double, onScreen: Bool) {
-        let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []).first
-        guard let info, let frame = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }) else { return (0, false) }
-        guard info[kCGWindowIsOnscreen as String] as? Bool == true else {
-            let here = (copy(application(pid), kAXWindowsAttribute) as? [AXUIElement] ?? []).contains { CFEqual($0, window.element) }
-            let minimized = copy(window.element, kAXMinimizedAttribute) as? Bool ?? false
-            return here && !minimized ? (1, true) : (0, false)
-        }
-        let onScreen = true
-        let above = (CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], id) as? [[String: Any]] ?? [])
-            .compactMap(Self.serverWindow).filter { $0.pid != own }
-        return (CoverState.share(of: frame, under: above.map(\.frame)), onScreen)
     }
 }

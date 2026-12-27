@@ -25,17 +25,4 @@ import Testing
         #expect(entries.allSatisfy { $0 == calendar.startOfDay(for: $0) })
     }
 
-    /// The hours under the battery's chart are of 24, whatever clock the Mac is set to (decided 2026-10-13).
-    @Test(arguments: ["hu_HU", "en_US", "ja_JP"]) func chartHoursAreOfTheWholeDay(_ locale: String) throws {
-        let calendar = Self.calendar("Europe/Budapest", locale)
-        let hours = try [0, 6, 12, 18].map { hour in
-            BatteryChartPlot.hour(try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: hour))), calendar: calendar)
-        }
-        #expect(hours == ["00", "06", "12", "18"])
-    }
-
-    /// Since the Mac started, its sleep counted: never less than it has been awake.
-    @MainActor @Test func upSinceItStarted() {
-        #expect(SystemReadings.sinceStart >= ProcessInfo.processInfo.systemUptime - 1)
-    }
 }

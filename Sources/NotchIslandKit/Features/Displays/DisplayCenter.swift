@@ -24,8 +24,6 @@ import Observation
     /// After a wake, monitors come back by themselves for this long.
     static let wakeQuiet: Duration = .seconds(15)
 
-    var isStarted: Bool { !observers.isEmpty }
-
     func start() {
         guard observers.isEmpty else { return }
         refresh(announces: false)

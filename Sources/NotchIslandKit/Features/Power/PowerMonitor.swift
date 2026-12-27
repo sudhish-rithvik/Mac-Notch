@@ -9,7 +9,6 @@ import Observation
 /// monitor then reads once, publishes only real changes and lets `PowerAnnouncer` decide
 /// what is worth a banner.
 @Observable final class PowerMonitor {
-
     /// What the UI shows: the demo state while one is injected, the real state otherwise.
     private(set) var state: PowerState = .unknown
 
@@ -52,8 +51,6 @@ import Observation
         self.readState = readState ?? { PowerMonitor.readIOKit() }
         readsIOKit = readState == nil
     }
-
-    var isRunning: Bool { runLoopSource != nil }
 
     /// Idempotent. The first reading is published without announcing anything.
     func start() {

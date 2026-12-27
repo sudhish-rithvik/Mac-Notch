@@ -11,8 +11,6 @@ nonisolated struct ScreenID: Sendable, Hashable, Codable {
 
     static let builtInKey = "builtin"
 
-    var isBuiltIn: Bool { key == Self.builtInKey }
-
     /// For a segment of a bar: a long monitor name is cut.
     var shortName: String {
         let limit = 18

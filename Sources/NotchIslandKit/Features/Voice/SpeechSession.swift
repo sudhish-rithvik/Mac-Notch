@@ -13,6 +13,8 @@ nonisolated final class SpeechSession: @unchecked Sendable {
 
     enum Failure: Error { case noLanguage }
 
+    /// What it listens in.
+    let language: Locale
     private let transcriber: SpeechTranscriber
     private let analyzer: SpeechAnalyzer
     /// Used by one thread at a time: the sound's while it runs, then `finish`'s.
@@ -24,6 +26,7 @@ nonisolated final class SpeechSession: @unchecked Sendable {
         var language = await SpeechTranscriber.supportedLocale(equivalentTo: locale)
         if language == nil { language = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US")) }
         guard SpeechTranscriber.isAvailable, let language else { throw Failure.noLanguage }
+        self.language = language
         transcriber = SpeechTranscriber(locale: language, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
         if let download = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await download.downloadAndInstall() }
         analyzer = SpeechAnalyzer(modules: [transcriber])

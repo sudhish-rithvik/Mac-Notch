@@ -38,8 +38,6 @@ import Foundation
         static let showNowPlaying = prefix + "showNowPlaying"
         static let showWebMedia = prefix + "showWebMedia"
         static let showPowerAlerts = prefix + "showPowerAlerts"
-        static let showLevelHUD = prefix + "showLevelHUD"
-        static let replaceSystemHUD = prefix + "replaceSystemHUD"
         static let shelfEnabled = prefix + "shelfEnabled"
         static let shelfClearing = prefix + "shelfClearing"
         static let shelfShowsCount = prefix + "shelfShowsCount"
@@ -54,20 +52,13 @@ import Foundation
         static let closeDelay = prefix + "closeDelay"
         static let islandBlur = prefix + "islandBlur"
         static let islandBlurColor = prefix + "islandBlurColor"
-        static let levelStyle = prefix + "levelStyle"
         static let showAirPods = prefix + "showAirPods"
-        static let siri = prefix + "siri"
-        static let panel = prefix + "panel"
-        static let pageSizes = prefix + "pageSizes"
-        static let header = prefix + "header"
-        static let levelDuration = prefix + "levelDuration"
         static let airPodsDuration = prefix + "airPodsDuration"
         static let powerDuration = prefix + "powerDuration"
         static let airPodsSystemCard = prefix + "airPodsSystemCard"
         static let musicBars = prefix + "musicBars"
         static let musicBarsOnPower = prefix + "musicBarsOnPower"
         static let musicBarsContinuousOnPower = prefix + "musicBarsContinuousOnPower"
-        static let liquidVolume = prefix + "liquidVolume"
         static let liquidAirPods = prefix + "liquidAirPods"
         static let anchorEnabled = prefix + "anchor.enabled"
         static let anchorByDrag = prefix + "anchor.byDrag"
@@ -79,9 +70,6 @@ import Foundation
         static let displayNotice = prefix + "display.notice"
         static let displayNoticeDuration = prefix + "display.noticeDuration"
         static let restLine = prefix + "display.restLine"
-        static let meetings = prefix + "meetings"
-        static let lockScreen = prefix + "lockScreen"
-        static let lyrics = prefix + "lyrics"
         static let agents = prefix + "agents"
         static let trackTitle = prefix + "trackTitle"
         static let trackTitleSize = prefix + "trackTitle.size"
@@ -111,8 +99,6 @@ import Foundation
             else { defaults.removeObject(forKey: Key.islandBlurColor) }
         }
     }
-    /// How volume and brightness changes show: the banner under the notch, or the small pill.
-    var levelStyle: LevelHUDStyle { didSet { defaults.set(levelStyle.rawValue, forKey: Key.levelStyle) } }
     /// Size of the expanded island (compact and banner always hug the notch).
     var scale: IslandScale { didSet { defaults.set(scale.rawValue, forKey: Key.scale) } }
     var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Key.hapticsEnabled) } }
@@ -120,7 +106,6 @@ import Foundation
     /// Also show YouTube and other playback in browsers and video apps (read only while one is open).
     var showWebMedia: Bool { didSet { defaults.set(showWebMedia, forKey: Key.showWebMedia) } }
     var showPowerAlerts: Bool { didSet { defaults.set(showPowerAlerts, forKey: Key.showPowerAlerts) } }
-    var showLevelHUD: Bool { didSet { defaults.set(showLevelHUD, forKey: Key.showLevelHUD) } }
     /// Show AirPods (and other headphones) connecting, with their batteries.
     var showAirPods: Bool { didSet { defaults.set(showAirPods, forKey: Key.showAirPods) } }
     /// What the island's AirPods card does about macOS's own.
@@ -131,13 +116,10 @@ import Foundation
         }
     }
     /// Seconds each notice stays up (Live Activities).
-    var levelDuration: Double { didSet { defaults.set(levelDuration, forKey: Key.levelDuration) } }
     var airPodsDuration: Double { didSet { defaults.set(airPodsDuration, forKey: Key.airPodsDuration) } }
     var powerDuration: Double { didSet { defaults.set(powerDuration, forKey: Key.powerDuration) } }
 
     nonisolated static let noticeDurationRange: ClosedRange<Double> = 0.5...10
-    /// Take over the volume/brightness keys so the system HUD does not appear (needs Accessibility).
-    var replaceSystemHUD: Bool { didSet { defaults.set(replaceSystemHUD, forKey: Key.replaceSystemHUD) } }
     var shelfEnabled: Bool { didSet { defaults.set(shelfEnabled, forKey: Key.shelfEnabled) } }
     /// When files leave the shelf by themselves (`ShelfClearing`).
     var shelfClearing: ShelfClearing { didSet { defaults.set(shelfClearing.rawValue, forKey: Key.shelfClearing) } }
@@ -164,50 +146,13 @@ import Foundation
     var openBounce: Double { didSet { defaults.set(openBounce, forKey: Key.openBounce) } }
     /// Step aside while the playing video (a film, a YouTube video) is in full screen.
     var hideInFullscreen: Bool { didSet { defaults.set(hideInFullscreen, forKey: Key.hideInFullscreen) } }
-    /// Siri in the notch: opening, search, lists, answers, window size.
-    var siri: SiriSettings {
-        didSet {
-            guard siri != oldValue, let data = try? JSONEncoder().encode(siri) else { return }
-            defaults.set(data, forKey: Key.siri)
-        }
-    }
-    /// The open panel's width and board height (Settings ▸ Widgets ▸ Size): every page's that has
-    /// none of its own (`pageSizes`).
-    var panel: PanelSettings {
-        didSet {
-            guard panel != oldValue, let data = try? JSONEncoder().encode(panel) else { return }
-            defaults.set(data, forKey: Key.panel)
-        }
-    }
-    /// The pages sized by themselves (Settings ▸ Widgets ▸ Size sets the page it shows), by their
-    /// names (`ExpandedPage.rawValue`); the others take `panel` and `scale`.
-    var pageSizes: [String: PageSize] {
-        didSet {
-            guard pageSizes != oldValue, let data = try? JSONEncoder().encode(pageSizes) else { return }
-            defaults.set(data, forKey: Key.pageSizes)
-        }
-    }
-    /// The panel's top bar: what stands left and right of the notch, and the picker's pages.
-    var header: HeaderLayout {
-        didSet {
-            guard header != oldValue, let data = try? JSONEncoder().encode(header) else { return }
-            if header.customPages != oldValue.customPages { Self.catalogue(header) }
-            defaults.set(data, forKey: Key.header)
-        }
-    }
-
-    /// The user's pages' names and symbols, for `ExpandedPage.title` wherever it is read.
-    private static func catalogue(_ header: HeaderLayout) {
-        CustomPage.catalog.withLock { $0 = Dictionary(header.customPages.map { ($0.page, $0) }) { first, _ in first } }
-    }
     /// How the bars beside the notch move while music plays, on battery.
     var musicBars: MusicBarsStyle { didSet { defaults.set(musicBars.rawValue, forKey: Key.musicBars) } }
     /// … and on the charger (or a Mac without a battery).
     var musicBarsOnPower: MusicBarsStyle { didSet { defaults.set(musicBarsOnPower.rawValue, forKey: Key.musicBarsOnPower) } }
     /// Following the music: on the charger, listen 0.8 s in every 1.8 instead of 2 s in every 8.
-    /// The island's liquid runs out to macOS's own volume / AirPods card when that one comes up away
+    /// The island's liquid runs out to macOS's own AirPods card when that one comes up away
     /// from the notch, and lies on it (`LiquidCard`).
-    var liquidVolume: Bool { didSet { defaults.set(liquidVolume, forKey: Key.liquidVolume) } }
     var liquidAirPods: Bool { didSet { defaults.set(liquidAirPods, forKey: Key.liquidAirPods) } }
     /// Window Anchor: another app's window can be held under the notch (needs Accessibility).
     var anchorEnabled: Bool { didSet { defaults.set(anchorEnabled, forKey: Key.anchorEnabled) } }
@@ -242,32 +187,11 @@ import Foundation
             defaults.set(data, forKey: Key.restLine)
         }
     }
-    /// An event about to start brings a notice in the notch, a call's with Join (`MeetingWatch`).
-    var meetings: MeetingSettings {
-        didSet {
-            guard meetings != oldValue, let data = try? JSONEncoder().encode(meetings) else { return }
-            defaults.set(data, forKey: Key.meetings)
-        }
-    }
-    /// The words of the song that plays (`LyricsCenter`); off until turned on, for they are asked for on the network.
-    var lyrics: LyricsSettings {
-        didSet {
-            guard lyrics != oldValue, let data = try? JSONEncoder().encode(lyrics) else { return }
-            defaults.set(data, forKey: Key.lyrics)
-        }
-    }
     /// Coding agents at the notch (`AgentCenter`): on, and connected by the app itself.
     var agents: AgentSettings {
         didSet {
             guard agents != oldValue, let data = try? JSONEncoder().encode(agents) else { return }
             defaults.set(data, forKey: Key.agents)
-        }
-    }
-    /// What the notch shows while the Mac is locked (`LockScreenNotch`); off until turned on.
-    var lockScreen: LockScreenSettings {
-        didSet {
-            guard lockScreen != oldValue, let data = try? JSONEncoder().encode(lockScreen) else { return }
-            defaults.set(data, forKey: Key.lockScreen)
         }
     }
     /// A new track (a song, a video) brings its title under the notch, in the cover's colour.
@@ -286,11 +210,6 @@ import Foundation
     var listenAgain: Bool { didSet { defaults.set(listenAgain, forKey: Key.listenAgain) } }
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        // "Your Desktop" is no longer offered as the preview wallpaper: a stored choice of it
-        // becomes the default.
-        if defaults.string(forKey: DesktopBackdropStyle.key) == DesktopBackdropStyle.desktop.rawValue {
-            defaults.removeObject(forKey: DesktopBackdropStyle.key)
-        }
         openOnHover = defaults.object(forKey: Key.openOnHover) as? Bool ?? true
         // Clamped because the stored value may come from a hand-edited plist or an older build.
         let delay = defaults.object(forKey: Key.hoverDelay) as? Double ?? Self.defaultHoverDelay
@@ -302,18 +221,15 @@ import Foundation
         islandBlur = min(max(blur.isFinite ? blur : Self.defaultIslandBlur, Self.islandBlurRange.lowerBound),
                          Self.islandBlurRange.upperBound)
         islandBlurColor = defaults.data(forKey: Key.islandBlurColor).flatMap { try? JSONDecoder().decode(IslandTheme.RGB.self, from: $0) }
-        levelStyle = defaults.string(forKey: Key.levelStyle).flatMap(LevelHUDStyle.init(rawValue:)) ?? .pill
         scale = defaults.string(forKey: Key.scale).flatMap(IslandScale.init(rawValue:)) ?? .compact
         hapticsEnabled = defaults.object(forKey: Key.hapticsEnabled) as? Bool ?? true
         showNowPlaying = defaults.object(forKey: Key.showNowPlaying) as? Bool ?? true
         showWebMedia = defaults.object(forKey: Key.showWebMedia) as? Bool ?? true
         showPowerAlerts = defaults.object(forKey: Key.showPowerAlerts) as? Bool ?? true
-        showLevelHUD = defaults.object(forKey: Key.showLevelHUD) as? Bool ?? true
         showAirPods = defaults.object(forKey: Key.showAirPods) as? Bool ?? true
-        // No longer in Settings (Oct 2026): the island covers macOS's AirPods card and flows out to
-        // its cards, and takes the volume and brightness keys. A choice left otherwise before no
+        // No longer in Settings (Oct 2026): the island covers macOS's AirPods card and flows out to it. A choice left otherwise before no
         // longer counts — with no control left for it, nobody could take it back.
-        for key in [Key.airPodsSystemCard, Key.liquidVolume, Key.liquidAirPods, Key.replaceSystemHUD, Key.anchorBar] {
+        for key in [Key.airPodsSystemCard, Key.liquidAirPods, Key.anchorBar] {
             defaults.removeObject(forKey: key)
         }
         airPodsSystemCard = .cover
@@ -322,7 +238,6 @@ import Foundation
             let value = defaults.object(forKey: key) as? Double ?? fallback
             return min(max(value.isFinite ? value : fallback, Self.noticeDurationRange.lowerBound), Self.noticeDurationRange.upperBound)
         }
-        levelDuration = duration(Key.levelDuration, 1.5)
         airPodsDuration = duration(Key.airPodsDuration, 5)
         powerDuration = duration(Key.powerDuration, 3)
         trackTitleDuration = duration(Key.trackTitleDuration, Self.defaultTrackTitleDuration)
@@ -333,7 +248,6 @@ import Foundation
         let titleSize = defaults.object(forKey: Key.trackTitleSize) as? Double ?? 1
         trackTitleSize = min(max(titleSize.isFinite ? titleSize : 1, Self.trackTitleSizeRange.lowerBound), Self.trackTitleSizeRange.upperBound)
         listenAgain = defaults.object(forKey: Key.listenAgain) as? Bool ?? true
-        replaceSystemHUD = true
         shelfEnabled = defaults.object(forKey: Key.shelfEnabled) as? Bool ?? true
         shelfClearing = defaults.string(forKey: Key.shelfClearing).flatMap(ShelfClearing.init(rawValue:)) ?? .never
         shelfShowsCount = defaults.object(forKey: Key.shelfShowsCount) as? Bool ?? false
@@ -348,7 +262,6 @@ import Foundation
         // Until chosen on its own, the charger follows the battery's choice.
         musicBarsOnPower = defaults.string(forKey: Key.musicBarsOnPower).flatMap(MusicBarsStyle.init(rawValue:)) ?? barsOnBattery
         musicBarsContinuousOnPower = defaults.object(forKey: Key.musicBarsContinuousOnPower) as? Bool ?? true
-        liquidVolume = true
         liquidAirPods = true
         anchorEnabled = defaults.object(forKey: Key.anchorEnabled) as? Bool ?? true
         anchorByDrag = defaults.object(forKey: Key.anchorByDrag) as? Bool ?? true
@@ -364,16 +277,7 @@ import Foundation
                                         Self.displayNoticeRange.lowerBound), Self.displayNoticeRange.upperBound)
         restLine = (defaults.data(forKey: Key.restLine).flatMap { try? JSONDecoder().decode(RestLine.self, from: $0) } ?? RestLine())
             .clamped()
-        meetings = defaults.data(forKey: Key.meetings).flatMap { try? JSONDecoder().decode(MeetingSettings.self, from: $0) } ?? MeetingSettings()
-        lyrics = defaults.data(forKey: Key.lyrics).flatMap { try? JSONDecoder().decode(LyricsSettings.self, from: $0) } ?? LyricsSettings()
         agents = defaults.data(forKey: Key.agents).flatMap { try? JSONDecoder().decode(AgentSettings.self, from: $0) } ?? AgentSettings()
-        lockScreen = defaults.data(forKey: Key.lockScreen).flatMap { try? JSONDecoder().decode(LockScreenSettings.self, from: $0) } ?? LockScreenSettings()
-        siri = defaults.data(forKey: Key.siri).flatMap { try? JSONDecoder().decode(SiriSettings.self, from: $0) } ?? SiriSettings()
-        panel = defaults.data(forKey: Key.panel).flatMap { try? JSONDecoder().decode(PanelSettings.self, from: $0) } ?? PanelSettings()
-        pageSizes = defaults.saved([String: PageSize].self, forKey: Key.pageSizes) ?? [:]
-        let header = defaults.saved(HeaderLayout.self, forKey: Key.header) ?? .standard
-        Self.catalogue(header)
-        self.header = header
         let duration = defaults.object(forKey: Key.animationDuration) as? Double ?? Motion.defaultDuration
         animationDuration = min(
             max(duration.isFinite ? duration : Motion.defaultDuration, Motion.durationRange.lowerBound),
@@ -422,16 +326,8 @@ nonisolated enum MusicBarsStyle: String, Sendable, CaseIterable, Identifiable {
     case animation
 
     var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .followMusic: "Follow the Music"
-        case .animation: "Animation"
-        }
-    }
 }
 
-/// How a volume or brightness change shows in the notch.
 /// Music ▸ New Song's look.
 nonisolated enum TrackTitleStyle: String, Sendable, CaseIterable, Identifiable {
     /// The title alone, in one line under the pill.
@@ -440,30 +336,6 @@ nonisolated enum TrackTitleStyle: String, Sendable, CaseIterable, Identifiable {
     case details
 
     var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .title: "Title"
-        case .details: "Details"
-        }
-    }
-}
-
-nonisolated enum LevelHUDStyle: String, Sendable, CaseIterable, Identifiable {
-    /// Under the notch: the symbol, a full slider and the percentage.
-    case banner
-    /// Beside the notch only, like Now Playing's pill: the symbol on the left, a small slider on
-    /// the right.
-    case pill
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .banner: "Banner"
-        case .pill: "Minimal"
-        }
-    }
 }
 
 /// macOS shows its own card when AirPods connect, and an app cannot turn it off.
@@ -476,14 +348,6 @@ nonisolated enum AirPodsSystemCard: String, Sendable, CaseIterable, Identifiable
     case skip
 
     var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .cover: "Cover It"
-        case .after: "After It"
-        case .skip: "Don't Show"
-        }
-    }
 
     /// The user's choice, for the window layer (set by `Preferences`).
     nonisolated(unsafe) static var current: AirPodsSystemCard = .cover

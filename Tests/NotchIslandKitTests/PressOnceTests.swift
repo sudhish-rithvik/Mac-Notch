@@ -124,14 +124,6 @@ import Testing
 @MainActor @Suite struct PressOnceTests {
     func defaults() throws -> UserDefaults { try #require(UserDefaults(suiteName: "PressOnceTests.\(UUID().uuidString)")) }
 
-    /// Turned off, an automatic report does not go, whoever asked for it before.
-    @Test func noAutomaticReportWithDiagnosticsOff() async throws {
-        let center = DiagnosticsCenter(defaults: try defaults(), destinations: DiagnosticsDestinations(), outbox: nil)
-        center.isEnabled = false
-        #expect(await center.sendReport(.problem) == false)
-        #expect(center.state == .idle)
-    }
-
     @Test func twoActionsMakeAFileEachWithTheSpinnerToTheEnd() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("PressOnceTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -154,20 +146,4 @@ import Testing
         #expect(!shelf.isWorking && shelf.items.count == 3)
     }
 
-    @Test func aReplyTypedWhileSiriAnswersWaitsAndAnEditedOneDoesNot() {
-        let model = AssistantModel()
-        model.showSample(SiriReply(), isResponding: true)
-        model.query = "and tomorrow"
-        model.activateSelection()
-        #expect(model.waitingReply == "and tomorrow")
-        model.query = "and tomorrow in"
-        #expect(model.waitingReply == nil)
-    }
-
-    @Test func updateIsNotPassedOverForACheck() {
-        let updater = AppUpdater()
-        updater.injectDemo(true)
-        #expect(!updater.isInstalling && !updater.isBusy)
-        updater.injectDemo(false)
-    }
 }

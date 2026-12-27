@@ -313,19 +313,6 @@ import Testing
         AgentEvent(try! JSONSerialization.data(withJSONObject: ["hook_event_name": name, "session_id": session, "cwd": "/a/weather-app"].merging(more) { $1 }))!
     }
 
-    @Test func greenUntilItsAppIsComeTo() {
-        let stage = Stage(), center = stage.center
-        center.receive(event("UserPromptSubmit", ["prompt": "Show the rain on the map, please"]), process: getpid())
-        #expect(center.marks == [AgentMark(brand: .claude, state: .working)] && center.sessions[0].title == "Show the rain on the map, please")
-        center.receive(event("Stop", ["last_assistant_message": "The map shows the rain."]), process: getpid())
-        #expect(center.marks.map(\.state) == [.done] && center.isShown && !center.isWorking && center.sessions[0].said == "The map shows the rain.")
-        #expect(center.notice.map(AgentNoticeBanner.title) == "Show the rain on the map, please")
-        center.cameToFront(5)
-        #expect(center.isShown)
-        center.cameToFront(77)
-        #expect(!center.isShown)
-    }
-
     /// One switched off on its tile is not heard; the others are, and Claude Code at work in T3 Code goes by T3's switch.
     @Test func oneAloneIsSwitchedOff() throws {
         let stage = Stage(), center = stage.center
@@ -347,35 +334,6 @@ import Testing
         // Kept over a restart; not there before, none is off.
         #expect(try JSONDecoder().decode(AgentSettings.self, from: JSONEncoder().encode(center.settings)) == center.settings)
         #expect(try JSONDecoder().decode(AgentSettings.self, from: Data(#"{"isOn":true,"takenOut":[]}"#.utf8)).quiet.isEmpty)
-    }
-
-    /// The app its user is in has no icon beside the notch, nor one in full screen there; elsewhere they are back (asked for, Dec 26).
-    @Test func noIconOfTheAppItsUserIsIn() {
-        let stage = Stage(), center = stage.center
-        center.receive(event("UserPromptSubmit"), process: getpid())
-        stage.host = AgentHost(pid: 88, name: "Codex", bundle: "com.openai.codex")
-        center.receive(AgentEvent(Data(#"{"session_id":"c1","hook_event_name":"UserPromptSubmit","prompt":"x","cwd":"/a/b"}"#.utf8), by: .codex)!, process: getpid())
-        #expect(center.marks.map(\.brand) == [.claude, .codex] && center.placesBeside == 2)
-        stage.front = 77
-        center.cameToFront(77)
-        #expect(center.marks.map(\.brand) == [.codex] && center.sessions.count == 2 && center.placesBeside == 1)
-        // In full screen on the notch's screen, though the keys go elsewhere.
-        center.hooks.isFullscreen = { $0.bundle == "com.openai.codex" }
-        center.cameToFront(77)
-        #expect(center.marks.isEmpty && !center.isShown && center.placesBeside == 0 && center.isWorking)
-        center.hooks.isFullscreen = { _ in false }
-        stage.front = 5
-        center.cameToFront(5)
-        // Each in the place it had.
-        #expect(center.marks.map(\.brand) == [.claude, .codex])
-        // A question of it is told of all the same; its dot is not there.
-        stage.front = 77
-        center.cameToFront(77)
-        center.receive(event("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": "ls"]]), process: getpid())
-        #expect(center.isWaiting && stage.posts == [.agentRequest] && center.marks.map(\.brand) == [.codex])
-        // Nor are made-up ones left out.
-        center.demo(.several)
-        #expect(center.isShown)
     }
 
     /// Looked at as it ends, no notice comes, and it is green for a glance to one who leaves its app at once.
@@ -512,43 +470,6 @@ import Testing
         #expect(layout.size(for: .compact(.agents(4))).height == 32)
     }
 
-    @Test func theyStandBesideWhatPlays() throws {
-        #expect(AgentSettings().besideMusic)
-        #expect(try JSONDecoder().decode(AgentSettings.self, from: Data(#"{"isOn":true}"#.utf8)).besideMusic)
-        #expect(try !JSONDecoder().decode(AgentSettings.self, from: Data(#"{"besideMusic":false}"#.utf8)).besideMusic)
-        let center = Stage().center
-        #expect(center.placesBeside == 0)
-        center.demo(.several)
-        #expect(center.placesBeside == 3)
-
-        var i = IslandInputs()
-        (i.nowPlayingActive, i.agentShown, i.agentPlaces) = (true, true, 2)
-        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
-        i.agentWaiting = true
-        #expect(IslandResolver.resolve(i) == .compact(.agents(2)))
-        // A question does not send the music away when both have room.
-        i.agentsStandBeside = true
-        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
-        i.lyricsActive = true
-        #expect(IslandResolver.resolve(i) == .compact(.lyrics))
-        i.nowPlayingActive = false
-        #expect(IslandResolver.resolve(i) == .compact(.agents(2)))
-
-        var layout = IslandLayout(notch: CGSize(width: 185, height: 32), scale: .standard)
-        var widths: [CGFloat] = []
-        for count in [0, 1, 2, 4] {
-            layout.agentsBeside = count
-            widths.append(layout.size(for: .compact(.nowPlaying)).width)
-            #expect(LockScreenLayout.size(layout, pill: .song, isOpen: false).width == widths[0])
-        }
-        #expect(widths == widths.sorted() && Set(widths).count == 4)
-        #expect(layout.size(for: .compact(.lyrics)).width > widths[3])
-        // As much on both sides, so that what plays stays where it was.
-        let alone = layout.withoutAgents
-        #expect(layout.size(for: .compact(.timer)).width == alone.size(for: .compact(.timer)).width + 2 * layout.agentWing(4))
-        #expect(layout.size(for: .compact(.agents(4))) == alone.size(for: .compact(.agents(4))))
-    }
-
     @Test func t3sThreadsComeAndGo() throws {
         let stage = Stage(), center = stage.center
         let link = T3Link(id: "pc", name: "Studio-PC", origin: URL(string: "https://pc.example.com")!)
@@ -609,6 +530,81 @@ import Testing
         center.take(link, [thread])
         #expect(center.isWaiting)
     }
+
+    @Test func greenUntilItsAppIsComeTo() {
+        let stage = Stage(), center = stage.center
+        center.receive(event("UserPromptSubmit", ["prompt": "Show the rain on the map, please"]), process: getpid())
+        #expect(center.marks == [AgentMark(brand: .claude, state: .working)] && center.sessions[0].title == "Show the rain on the map, please")
+        center.receive(event("Stop", ["last_assistant_message": "The map shows the rain."]), process: getpid())
+        #expect(center.marks.map(\.state) == [.done] && center.isShown && center.working.isEmpty && center.sessions[0].said == "The map shows the rain.")
+        #expect(center.notice.map(AgentNoticeBanner.title) == "Show the rain on the map, please")
+        center.cameToFront(5)
+        #expect(center.isShown)
+        center.cameToFront(77)
+        #expect(!center.isShown)
+    }
+
+    /// The app its user is in has no icon beside the notch, nor one in full screen there; elsewhere they are back (asked for, Dec 26).
+    @Test func noIconOfTheAppItsUserIsIn() {
+        let stage = Stage(), center = stage.center
+        center.receive(event("UserPromptSubmit"), process: getpid())
+        stage.host = AgentHost(pid: 88, name: "Codex", bundle: "com.openai.codex")
+        center.receive(AgentEvent(Data(#"{"session_id":"c1","hook_event_name":"UserPromptSubmit","prompt":"x","cwd":"/a/b"}"#.utf8), by: .codex)!, process: getpid())
+        #expect(center.marks.map(\.brand) == [.claude, .codex] && center.placesBeside == 2)
+        stage.front = 77
+        center.cameToFront(77)
+        #expect(center.marks.map(\.brand) == [.codex] && center.sessions.count == 2 && center.placesBeside == 1)
+        // In full screen on the notch's screen, though the keys go elsewhere.
+        center.hooks.isFullscreen = { $0.bundle == "com.openai.codex" }
+        center.cameToFront(77)
+        #expect(center.marks.isEmpty && !center.isShown && center.placesBeside == 0 && !center.working.isEmpty)
+        center.hooks.isFullscreen = { _ in false }
+        stage.front = 5
+        center.cameToFront(5)
+        // Each in the place it had.
+        #expect(center.marks.map(\.brand) == [.claude, .codex])
+        // A question of it is told of all the same; its dot is not there.
+        stage.front = 77
+        center.cameToFront(77)
+        center.receive(event("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": "ls"]]), process: getpid())
+        #expect(center.isWaiting && stage.posts == [.agentRequest] && center.marks.map(\.brand) == [.codex])
+        // Nor are made-up ones left out.
+        center.demo(.several)
+        #expect(center.isShown)
+    }
+
+    @Test func theyStandBesideWhatPlays() throws {
+        #expect(AgentSettings().besideMusic)
+        #expect(try JSONDecoder().decode(AgentSettings.self, from: Data(#"{"isOn":true}"#.utf8)).besideMusic)
+        #expect(try !JSONDecoder().decode(AgentSettings.self, from: Data(#"{"besideMusic":false}"#.utf8)).besideMusic)
+        let center = Stage().center
+        #expect(center.placesBeside == 0)
+        center.demo(.several)
+        #expect(center.placesBeside == 3)
+
+        var i = IslandInputs()
+        (i.nowPlayingActive, i.agentShown, i.agentPlaces) = (true, true, 2)
+        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
+        i.agentWaiting = true
+        #expect(IslandResolver.resolve(i) == .compact(.agents(2)))
+        // A question does not send the music away when both have room.
+        i.agentsStandBeside = true
+        #expect(IslandResolver.resolve(i) == .compact(.nowPlaying))
+        i.nowPlayingActive = false
+        #expect(IslandResolver.resolve(i) == .compact(.agents(2)))
+
+        var layout = IslandLayout(notch: CGSize(width: 185, height: 32), scale: .standard)
+        var widths: [CGFloat] = []
+        for count in [0, 1, 2, 4] {
+            layout.agentsBeside = count
+            widths.append(layout.size(for: .compact(.nowPlaying)).width)
+        }
+        #expect(widths == widths.sorted() && Set(widths).count == 4)
+        // As much on both sides, so that what plays stays where it was.
+        let alone = layout.withoutAgents
+        #expect(layout.size(for: .compact(.timer)).width == alone.size(for: .compact(.timer)).width + 2 * layout.agentWing(4))
+        #expect(layout.size(for: .compact(.agents(4))) == alone.size(for: .compact(.agents(4))))
+    }
 }
 
 /// Against a T3 server started for it (`t3 serve --base-dir <folder>`): `NI_T3_DIR=<folder> swift test --filter T3LiveTests`.
@@ -622,34 +618,6 @@ import Testing
             case .renewed(let secret): renewed = secret
             }
         }
-    }
-
-    /// The switch, and nothing else: paired with and heard, and the same again after it was off.
-    @MainActor @Test func theSwitchIsEnough() async throws {
-        let suite = "t3-live-" + UUID().uuidString
-        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
-        let model = AppModel(preferences: Preferences(defaults: try #require(UserDefaults(suiteName: suite)))), center = AgentCenter()
-        // The hooks are not this test's, and go nowhere near the user's own files.
-        let nowhere = FileManager.default.temporaryDirectory.appending(path: suite, directoryHint: .isDirectory)
-        (model.preferences.agents.apps, model.preferences.agents.isOn) = (false, false)
-        center.start(model)
-        center.hooks.file = { ClaudeSettingsFile(maker: $0, folder: nowhere.appending(path: $0.rawValue, directoryHint: .isDirectory)) }
-        func isHeard() async throws -> Bool {
-            for _ in 0..<200 { if center.t3.hearsThisMac { return true }; try await Task.sleep(for: .milliseconds(100)) }
-            return false
-        }
-        center.turn(true)
-        #expect(try await isHeard())
-        let link = try #require(model.preferences.agents.t3.first)
-        #expect(link.isLocal && model.preferences.agents.t3.count == 1 && center.t3.problem == nil)
-        center.turn(false)
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(!center.t3.hearsThisMac && model.preferences.agents.t3 == [link])
-        center.turn(true)
-        #expect(try await isHeard())
-        #expect(model.preferences.agents.t3 == [link])
-        center.stop()
-        T3Keychain.remove(link.id)
     }
 
     @Test func pairedHeardAndRenewed() async throws {

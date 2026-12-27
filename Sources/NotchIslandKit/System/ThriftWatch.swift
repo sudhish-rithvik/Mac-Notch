@@ -92,9 +92,6 @@ nonisolated enum ThriftWatch {
         CACurrentMediaTime() < Double(bitPattern: heldOffUntil.load(ordering: .relaxed))
     }
 
-    /// Stretches ended early since launch (`demo/state`, the tests).
-    static var rescues: Int { rescueCount.load(ordering: .relaxed) }
-
     /// The notch and a little around it, in AppKit's global coordinates: the pointer there is
     /// about to open the island. `primaryTop` is the first screen's top edge (Quartz's origin).
     static func setPointerZone(notch: CGRect, primaryTop: CGFloat) {
@@ -208,19 +205,6 @@ nonisolated enum ThriftWatch {
             return true
         }
         if again { queue.asyncAfter(deadline: .now() + interval) { tick() } }
-    }
-
-    /// Something the user did has come in on another thread and now waits for the main thread — a
-    /// volume or brightness key, ⌘Space (their event taps' own threads): whatever is lowered gets
-    /// its priority back at once. A key pressed while Settings was being built ahead showed its
-    /// level up to a second late (the step's turn at background, measured: 0.4–1.7 s).
-    static func demand() {
-        guard !isOff, isLowered.load(ordering: .relaxed) else { return }
-        let now = CACurrentMediaTime()
-        state.withLock { state in
-            guard state.isLowered, state.override == nil, let thread = state.thread else { return }
-            rescue(&state, thread: thread, why: "met by a key", holdOff: holdOffAfterPointer, now: now)
-        }
     }
 
     private static func rescue(_ state: inout State, thread: pthread_t, why: String, holdOff: TimeInterval, now: CFTimeInterval) {

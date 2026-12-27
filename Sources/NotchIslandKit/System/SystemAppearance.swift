@@ -68,7 +68,6 @@ nonisolated struct IconLook: Sendable, Equatable {
     private init() {
         isDark = Self.read()
         glassTint = Self.readTint()
-        if let last = UserDefaults.standard.object(forKey: Self.lastKey) as? Bool, last != isDark { appearanceChanged() }
         UserDefaults.standard.set(isDark, forKey: Self.lastKey)
         token = DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
@@ -107,8 +106,6 @@ nonisolated struct IconLook: Sendable, Equatable {
         // The app icons drawn in the old style go (asked for, Dec 1: set to Dark or Default, the
         // island's icons stayed Clear until a relaunch); the views showing them read `iconLook` and
         // draw them again from the system.
-        AssistantIcons.purgeAll()
-        AppUsageIcon.forgetIcons()
         iconLook = look
     }
 
@@ -127,14 +124,6 @@ nonisolated struct IconLook: Sendable, Equatable {
         guard dark != isDark else { return }
         isDark = dark
         UserDefaults.standard.set(dark, forKey: Self.lastKey)
-        appearanceChanged()
-    }
-
-    /// Settings' pictures of the island go with the Mac: over the dark default wallpaper in Dark
-    /// Mode, the light one in Light Mode (whichever of the three was picked before, asked for).
-    private func appearanceChanged() {
-        let backdrop: DesktopBackdropStyle = isDark ? .system : .systemLight
-        UserDefaults.standard.set(backdrop.rawValue, forKey: DesktopBackdropStyle.key)
     }
 
     private static func read() -> Bool {

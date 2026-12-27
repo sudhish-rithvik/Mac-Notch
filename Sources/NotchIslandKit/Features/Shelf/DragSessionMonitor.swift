@@ -16,7 +16,6 @@ import AppKit
 /// * No payload reads. Only the drag pasteboard's `changeCount` and its declared types are
 ///   inspected, and only during the first moments of a gesture.
 @MainActor final class DragSessionMonitor {
-
     /// A file drag began in another app. Always balanced by exactly one `onDragEnded`.
     var onDragBegan: (() -> Void)?
     /// The file drag that `onDragBegan` announced has landed somewhere (or the monitor was
@@ -31,8 +30,6 @@ import AppKit
     private var pasteboard: NSPasteboard?
 
     init() {}
-
-    var isRunning: Bool { token != nil }
 
     /// Idempotent.
     func start() {
@@ -127,7 +124,6 @@ import AppKit
 /// After that — or once the window has passed — nothing more is read until the next
 /// mouse-down.
 nonisolated struct DragLatch: Sendable, Equatable {
-
     /// A drag session starts within a few pixels of movement. Movement that has not
     /// become a drag by then is a text selection, a window move or a slider drag, and
     /// reading the pasteboard for it would be wasted IPC. Measured from the first drag

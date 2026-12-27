@@ -6,7 +6,6 @@ import Foundation
 /// has already said, so a battery hovering around a threshold cannot nag and a charger
 /// held at its optimised-charging limit never claims to be charging or full.
 nonisolated struct PowerAnnouncer: Sendable {
-
     /// Descending. Each one fires at most once per discharge.
     static let lowThresholds: [Int] = [20, 10, 5]
 

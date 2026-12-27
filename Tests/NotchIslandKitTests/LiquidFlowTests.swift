@@ -33,11 +33,6 @@ import Testing
         #expect(abs(LiquidFlow.back.value(at: LiquidFlow.back.total) - 1) < 0.001)
     }
 
-    @Test func theNeckPartsWhenThin() {
-        #expect(LiquidFlow.neck(notch: notch, to: window, thickness: 0.5) == nil)
-        #expect(LiquidFlow.neck(notch: notch, to: window, thickness: 20) != nil)
-    }
-
     @Test @MainActor func theCardsPlaceIsGuessedThenLearned() {
         let name = "volume-card-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
@@ -95,17 +90,6 @@ import Testing
 }
 
 @Suite struct MediaKeyFieldsTests {
-    /// The CGEvent fields give what NSEvent would, for media keys and anything else system-defined.
-    @Test func fieldsMatchNSEvent() throws {
-        for (subtype, data1) in [(8, 0x0000_0A00), (8, 0x0001_0B00), (8, 0x0010_0A01), (7, 0x1234_5678), (1, 0)] {
-            let ns = try #require(NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: 0xa00),
-                                                     timestamp: 0, windowNumber: 0, context: nil, subtype: Int16(subtype), data1: data1, data2: -1))
-            let cg = try #require(ns.cgEvent)
-            let fields = MediaKeyDecoder.fields(of: cg)
-            #expect(fields.subtype == ns.subtype.rawValue)
-            #expect(fields.data1 == ns.data1)
-        }
-    }
 }
 
 @Suite struct AirPodsListeningModeTests {

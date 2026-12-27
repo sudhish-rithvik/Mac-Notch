@@ -14,9 +14,7 @@ struct LiveStrip: View {
             Divider().overlay(Color.white.opacity(0.15))
                 .frame(height: IslandLayout.liveLine)
                 .padding(.bottom, IslandLayout.liveGap)
-            // (Photographed for Settings, its rows are put on the picture there: `AgentRowsPicture`.)
             LiveRows(items: items, height: layout.liveRowHeight)
-                .opacity(model.isPictureScene ? 0 : 1)
             // The widgets' own glass, so that what is behind the island does not run into the words.
             .infoTileBackground(radius: 20)
             // The rows make room and close up with the island's outline (the page's own size is set without a move: `IslandRootView`).
@@ -102,8 +100,6 @@ struct LiveRow: View {
     private var tint: Color? {
         switch item.kind {
         case .recording: RecordingStyle.red
-        case .update: UpdateStyle.green
-        case .meeting: item.symbol == "video.fill" ? MeetingStyle.join : nil
         case .question: AgentStyle.waiting
         case .done, .agent: nil
         }

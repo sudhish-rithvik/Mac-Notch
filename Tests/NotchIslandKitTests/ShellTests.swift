@@ -14,7 +14,6 @@ struct AppCommandParseTests {
         ("notchisland://open?page=timer", .open(.timer)),
         ("notchisland://close", .close),
         ("notchisland://pin", .togglePin),
-        ("notchisland://settings", .showSettings),
         ("notchisland://media/play", .media(.play)),
         ("notchisland://media/pause", .media(.pause)),
         ("notchisland://media/toggle", .media(.togglePlayPause)),
@@ -34,17 +33,10 @@ struct AppCommandParseTests {
         ("notchisland://demo/drop", .demo(.drop)),
         ("notchisland://demo/shelf", .demo(.shelf)),
         ("notchisland://demo/reset", .demo(.reset)),
-        ("notchisland://demo/volume", .demo(.volume(AppCommand.defaultDemoVolume))),
-        ("notchisland://demo/volume?level=0.6", .demo(.volume(0.6))),
-        ("notchisland://demo/volume?level=0", .demo(.volume(0))),
-        ("notchisland://demo/volume?level=1", .demo(.volume(1))),
-        ("notchisland://demo/brightness", .demo(.brightness(AppCommand.defaultDemoBrightness))),
-        ("notchisland://demo/brightness?level=0.4", .demo(.brightness(0.4))),
         ("notchisland://demo/hover", .demo(.hover(true))),
         ("notchisland://demo/hover?inside=1", .demo(.hover(true))),
         ("notchisland://demo/hover?inside=0", .demo(.hover(false))),
         ("notchisland://demo/hover?inside=false", .demo(.hover(false))),
-        ("notchisland://demo/state", .demo(.state)),
         // Case-insensitive scheme, route, parameter names and page values.
         ("NotchIsland://OPEN?Page=Shelf", .open(.shelf)),
         ("notchisland://Media/Next", .media(.next)),
@@ -75,9 +67,6 @@ struct AppCommandParseTests {
         "notchisland://timer?minutes=inf",
         "notchisland://timer/pause",
         "notchisland://demo",
-        "notchisland://demo/volume?level=1.5",
-        "notchisland://demo/volume?level=-0.1",
-        "notchisland://demo/brightness?level=loud",
         "notchisland://demo/party",
         "notchisland://demo/hover?inside=maybe",
     ]
@@ -105,59 +94,6 @@ struct PreferencesTests {
         let defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
         try body(defaults)
-    }
-
-    @Test func defaultsMatchSpec() {
-        Self.withDefaults { defaults in
-            let preferences = Preferences(defaults: defaults)
-            #expect(preferences.openOnHover)
-            #expect(preferences.hoverDelay == Preferences.defaultHoverDelay)
-            #expect(preferences.scale == .compact)  // shown as "Standard"
-            #expect(preferences.hapticsEnabled)
-            #expect(preferences.showNowPlaying)
-            #expect(preferences.showPowerAlerts)
-            #expect(preferences.showLevelHUD)
-            #expect(preferences.replaceSystemHUD)
-            #expect(preferences.shelfEnabled)
-            #expect(preferences.timerSound)
-            #expect(preferences.showMenuBarIcon)
-        }
-    }
-
-    @Test func writesPersistUnderPrefixedKeysAndReload() {
-        Self.withDefaults { defaults in
-            let preferences = Preferences(defaults: defaults)
-            preferences.openOnHover = false
-            preferences.hoverDelay = 0.5
-            preferences.scale = .large
-            preferences.hapticsEnabled = false
-            preferences.showNowPlaying = false
-            preferences.showPowerAlerts = false
-            preferences.showLevelHUD = false
-            preferences.replaceSystemHUD = false  // no longer in Settings: back on at the next launch
-            preferences.shelfEnabled = false
-            preferences.timerSound = false
-            preferences.showMenuBarIcon = false
-
-            #expect(defaults.object(forKey: "ni2.openOnHover") as? Bool == false)
-            #expect(defaults.object(forKey: "ni2.hoverDelay") as? Double == 0.5)
-            #expect(defaults.string(forKey: "ni2.scale") == "large")
-            #expect(defaults.object(forKey: "ni2.showMenuBarIcon") as? Bool == false)
-
-            let reloaded = Preferences(defaults: defaults)
-            #expect(!reloaded.openOnHover)
-            #expect(reloaded.hoverDelay == 0.5)
-            #expect(reloaded.scale == .large)
-            #expect(!reloaded.hapticsEnabled)
-            #expect(!reloaded.showNowPlaying)
-            #expect(!reloaded.showPowerAlerts)
-            #expect(!reloaded.showLevelHUD)
-            #expect(reloaded.replaceSystemHUD)
-            #expect(defaults.object(forKey: "ni2.replaceSystemHUD") == nil)
-            #expect(!reloaded.shelfEnabled)
-            #expect(!reloaded.timerSound)
-            #expect(!reloaded.showMenuBarIcon)
-        }
     }
 
     @Test func sanitisesStoredValues() {
@@ -296,105 +232,33 @@ struct SystemActivityTests {
 
 @Suite("FeatureState")
 struct FeatureStateTests {
-    private func state(
-        nowPlaying: Bool = true,
-        webMedia: Bool = true,
-        levelHUD: Bool = true,
-        replaceHUD: Bool = true,
-        trusted: Bool = true,
-        shelf: Bool = true,
-        suspended: Bool = false,
-        liquidVolume: Bool = true,
-        liquidAirPods: Bool = true
-    ) -> FeatureState {
-        FeatureState(
-            showNowPlaying: nowPlaying,
-            showWebMedia: webMedia,
-            showLevelHUD: levelHUD,
-            replaceSystemHUD: replaceHUD,
-            accessibilityTrusted: trusted,
-            shelfEnabled: shelf,
-            suspended: suspended,
-            liquidVolume: liquidVolume,
-            liquidAirPods: liquidAirPods
-        )
-    }
-
-    @Test func firstApplicationStartsEverythingInOrder() {
-        #expect(FeatureState.actions(from: nil, to: state()) == [
-            .startMedia, .setWebMedia(true), .startLevels, .setInterception(true), .startDragMonitor,
-            .setFullscreenMonitor(true),
-        ])
-    }
-
-    @Test func firstApplicationWhileSuspendedAndUntrusted() {
-        #expect(FeatureState.actions(from: nil, to: state(trusted: false, suspended: true)) == [
-            .startMedia, .setWebMedia(true), .startLevels, .requestAccessibility, .startDragMonitor, .setSuspended(true),
-            .setFullscreenMonitor(true),
-        ])
+    private func state(nowPlaying: Bool = true, webMedia: Bool = true, trusted: Bool = true, shelf: Bool = true, suspended: Bool = false,
+                       liquidAirPods: Bool = true, anchor: Bool = true) -> FeatureState {
+        FeatureState(showNowPlaying: nowPlaying, showWebMedia: webMedia, accessibilityTrusted: trusted, shelfEnabled: shelf,
+                     suspended: suspended, liquidAirPods: liquidAirPods, anchorEnabled: anchor)
     }
 
     @Test func unchangedStateDoesNothing() {
         #expect(FeatureState.actions(from: state(), to: state()).isEmpty)
     }
 
-    @Test func stoppingDisarmsBeforeStoppingLevels() {
-        #expect(FeatureState.actions(from: state(), to: .off) == [
-            .stopMedia, .setWebMedia(false), .setInterception(false), .stopLevels, .stopDragMonitor,
-            .setFullscreenMonitor(false),
-        ])
-        #expect(FeatureState.actions(from: state(suspended: true), to: .off) == [
-            .stopMedia, .setWebMedia(false), .stopLevels, .stopDragMonitor, .setSuspended(false),
-            .setFullscreenMonitor(false),
-        ])
+    @Test func firstApplicationStartsWhatIsOnAndStoppingEndsIt() {
+        #expect(FeatureState.actions(from: nil, to: state())
+                == [.startMedia, .setWebMedia(true), .startDragMonitor, .setFullscreenMonitor(true), .setAnchor(true)])
+        #expect(FeatureState.actions(from: state(), to: .off)
+                == [.stopMedia, .setWebMedia(false), .stopDragMonitor, .setFullscreenMonitor(false), .setAnchor(false)])
     }
 
-    @Test func trustArrivingArmsInterceptionOnly() {
-        let before = state(trusted: false)
-        #expect(FeatureState.actions(from: nil, to: before).contains(.requestAccessibility))
-        #expect(FeatureState.actions(from: before, to: state()) == [.setInterception(true)])
-    }
-
-    @Test func accessibilityIsRequestedOnRisingEdgeOnly() {
-        let untrusted = state(replaceHUD: false, trusted: false)
-        #expect(FeatureState.actions(from: untrusted, to: state(trusted: false)) == [.requestAccessibility])
-        #expect(FeatureState.actions(from: state(trusted: false), to: state(nowPlaying: false, trusted: false)) == [.stopMedia, .setWebMedia(false)])
-    }
-
-    @Test func hidingTheLevelHUDReleasesTheKeys() {
-        let hidden = state(levelHUD: false)
-        #expect(!hidden.interception)
-        #expect(!hidden.needsAccessibility)
-        #expect(FeatureState.actions(from: state(), to: hidden) == [.setInterception(false), .stopLevels])
-        #expect(FeatureState.actions(from: hidden, to: state()) == [.startLevels, .setInterception(true)])
-    }
-
-    @Test func suspensionHandsKeysBackToTheSystem() {
-        #expect(FeatureState.actions(from: state(), to: state(suspended: true)) == [
-            .setInterception(false), .setSuspended(true),
-        ])
-        #expect(FeatureState.actions(from: state(suspended: true), to: state()) == [
-            .setInterception(true), .setSuspended(false),
-        ])
+    @Test func eachSwitchTouchesItsOwnFeatureOnly() {
+        #expect(FeatureState.actions(from: state(), to: state(webMedia: false)) == [.setWebMedia(false)])
+        #expect(FeatureState.actions(from: state(), to: state(shelf: false)) == [.stopDragMonitor])
+        #expect(FeatureState.actions(from: state(trusted: false), to: state()) == [.setAnchor(true)])
     }
 
     @Test func aLiquidCardTurnedOnHasItsFramesWorkedOutAhead() {
-        #expect(FeatureState.actions(from: state(liquidVolume: false), to: state()) == [.prewarmLiquid])
         #expect(FeatureState.actions(from: state(liquidAirPods: false), to: state()) == [.prewarmLiquid])
-        #expect(FeatureState.actions(from: state(liquidVolume: false, liquidAirPods: false), to: state(liquidVolume: false)) == [.prewarmLiquid])
-        // Turned off: nothing to work out. At launch `AppModel.start` works them out once it has settled.
-        #expect(FeatureState.actions(from: state(), to: state(liquidVolume: false)).isEmpty)
+        #expect(FeatureState.actions(from: state(), to: state(liquidAirPods: false)).isEmpty)
         #expect(!FeatureState.actions(from: nil, to: state()).contains(.prewarmLiquid))
-    }
-
-    @Test func togglingSingleFeatures() {
-        #expect(FeatureState.actions(from: state(), to: state(nowPlaying: false)) == [.stopMedia, .setWebMedia(false)])
-        #expect(FeatureState.actions(from: state(nowPlaying: false), to: state()) == [.startMedia, .setWebMedia(true)])
-        #expect(FeatureState.actions(from: state(), to: state(webMedia: false)) == [.setWebMedia(false)])
-        // Web media rides on Now Playing: with Now Playing off the preference changes nothing.
-        #expect(FeatureState.actions(from: state(nowPlaying: false), to: state(nowPlaying: false, webMedia: false)).isEmpty)
-        #expect(FeatureState.actions(from: state(), to: state(shelf: false)) == [.stopDragMonitor])
-        #expect(FeatureState.actions(from: state(), to: state(replaceHUD: false)) == [.setInterception(false)])
     }
 }
 
@@ -409,46 +273,6 @@ struct ShellCopyTests {
         #expect(MenuBarMenu.timerTitle(minutes: 5, locale: english) == "5 minutes")
         #expect(MenuBarMenu.timerTitle(minutes: 45, locale: english) == "45 minutes")
         #expect(MenuBarMenu.timerPresets == [1, 5, 10, 15, 25, 45])
-    }
-
-    @Test func hoverDelayReadsInMilliseconds() {
-        #expect(SettingsFormat.hoverDelay(0.22, locale: english) == "220 ms")
-        #expect(SettingsFormat.hoverDelay(0, locale: english) == "0 ms")
-        #expect(SettingsFormat.hoverDelay(0.8, locale: english) == "800 ms")
-    }
-
-    @Test func mediaStatus() {
-        #expect(SettingsFormat.mediaStatus(.on(web: .listening, automationIssue: nil), enabled: false).tone == .neutral)
-        #expect(SettingsFormat.mediaStatus(.off, enabled: true).tone == .neutral)
-        #expect(SettingsFormat.mediaStatus(.on(web: .listening, automationIssue: nil), enabled: true).title
-                == "Music, Spotify and browsers")
-        #expect(SettingsFormat.mediaStatus(.on(web: .standby, automationIssue: nil), enabled: true).tone == .ok)
-        #expect(SettingsFormat.mediaStatus(.on(web: .off, automationIssue: nil), enabled: true).tone == .ok)
-        #expect(SettingsFormat.mediaStatus(.on(web: .notInstalled, automationIssue: nil), enabled: true).tone == .attention)
-        #expect(SettingsFormat.mediaStatus(.on(web: .retrying, automationIssue: nil), enabled: true).tone == .attention)
-        let denied = SettingsFormat.mediaStatus(.on(web: .standby, automationIssue: "Automation denied"), enabled: true)
-        #expect(denied.tone == .attention)
-        #expect(denied.detail == "Automation denied")
-    }
-
-    @Test func interceptionStatus() {
-        #expect(SettingsFormat.interceptionStatus(.off).tone == .neutral)
-        #expect(SettingsFormat.interceptionStatus(.needsPermission).tone == .attention)
-        #expect(SettingsFormat.interceptionStatus(.active).tone == .ok)
-        #expect(SettingsFormat.interceptionStatus(.failed("tap refused")).detail == "tap refused")
-    }
-
-    @Test func version() {
-        #expect(SettingsFormat.version(nil) == "Development build")
-        #expect(SettingsFormat.version(["CFBundleShortVersionString": "2.0.0"]) == "Version 2.0.0")
-        #expect(SettingsFormat.version(["CFBundleShortVersionString": "2.0.0", "CFBundleVersion": "1"]) == "Version 2.0.0 (1)")
-    }
-
-    @Test func settingsSections() {
-        #expect(SettingsSection.allCases.map(\.title) == ["General", "Activities", "Permissions", "About"])
-        for section in SettingsSection.allCases {
-            #expect(NSImage(systemSymbolName: section.systemImage, accessibilityDescription: nil) != nil)
-        }
     }
 
     @Test func menuSymbolsExist() {
@@ -487,26 +311,6 @@ struct AppModelWiringTests {
         Self.withModel { model in
             model.preferences.showPowerAlerts = false
             model.power.onEvent?(.low(threshold: 10))
-            #expect(model.banners.current == nil)
-        }
-    }
-
-    @Test func levelChangesFromTheIslandDoNotPostBanners() {
-        Self.withModel { model in
-            // macOS's own display's, unless switched on again.
-            model.levels.onChange?(.volume, .key)
-            #expect(model.banners.current == nil)
-            model.preferences.showLevelHUD = true
-            model.levels.onChange?(.volume, .island)
-            #expect(model.banners.current == nil)
-            model.levels.onChange?(.brightness, .external)
-            #expect(model.banners.current == .level(.brightness))
-            model.levels.onChange?(.volume, .key)
-            #expect(model.banners.current == .level(.volume))
-        }
-        Self.withModel { model in
-            model.preferences.showLevelHUD = false
-            model.levels.onChange?(.volume, .key)
             #expect(model.banners.current == nil)
         }
     }

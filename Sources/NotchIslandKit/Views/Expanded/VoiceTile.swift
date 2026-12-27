@@ -10,23 +10,20 @@ struct VoiceTile: View {
     @State private var copied = 0
     @State private var showsCopied = false
 
-    /// Its place among the widgets, and their plate.
-    static let widget = IslandWidget(kind: .upNext, frame: FixedIslandLayout.voice, options: [])
-
     var body: some View {
-        let scale = WidgetZoom.scale(span: Self.widget.frame.size, size: size)
-        let laid = WidgetZoom.laidSize(span: Self.widget.frame.size, size: size)
+        let scale = WidgetZoom.scale(span: FixedIslandLayout.voice.size, size: size)
+        let laid = WidgetZoom.laidSize(span: FixedIslandLayout.voice.size, size: size)
         content
             .padding(10)
             .frame(width: laid.width, height: laid.height)
             .scaleEffect(scale)
             .frame(width: max(size.width, 0), height: max(size.height, 0))
-            .background { WidgetSurface(widget: Self.widget, size: size, accent: nil, corners: corners) }
+            .background { WidgetSurface(corners: corners) }
             .whileShown {} stop: { model.voice.stop() }
     }
 
     private var content: some View {
-        let voice = model.voice, canCopy = !voice.isActive && voice.phase != .finishing && !voice.transcript.isEmpty
+        let voice = model.voice, canCopy = !voice.isActive && voice.phase != .finishing && !voice.written.isEmpty
         return VStack(spacing: 8) {
             Spacer(minLength: 0)
             HStack(spacing: 10) {

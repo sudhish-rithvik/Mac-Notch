@@ -8,12 +8,8 @@ import Observation
 /// resume, +time) and re-checked when the Mac wakes or the clock is changed. The
 /// displays render the passing seconds themselves (`TickingClock`).
 @Observable final class TimerStore {
-
     /// Sleeps for a duration; tests inject a controllable one.
     typealias Sleeper = @Sendable (Duration) async throws -> Void
-
-    /// The Timer page slider's range, in minutes.
-    static let draftRange: ClosedRange<Double> = 1...120
     /// Longer than a day is not a timer anyone sets from a notch, and the cap keeps the
     /// date arithmetic far away from overflow for absurd URL-scheme inputs.
     static let maximumDuration: TimeInterval = 24 * 60 * 60
@@ -21,8 +17,7 @@ import Observation
     private(set) var countdown: CountdownState = .idle
     private(set) var stopwatch: StopwatchState = .idle
 
-    /// The countdown the ruler has set up, in whole seconds (see `TimerDraftUnits`). 0 while the
-    /// ruler reads 0:00 (it is then not started).
+    /// The countdown the ruler has set up, in whole seconds (`TimerDraft`).
     var draftDuration: TimeInterval {
         get { storedDraft }
         set {
@@ -31,20 +26,6 @@ import Observation
         }
     }
     private var storedDraft: TimeInterval = 5 * 60
-    /// The unit the ruler sets while Hours or Seconds are on (tap a part of the time to move on):
-    /// shared by the ruler and the time, wherever each is drawn (a widget laid out freely draws
-    /// them apart).
-    var draftUnit: TimerUnit = .minutes
-
-    /// The draft in minutes, clamped to `draftRange` (the minutes-only ruler).
-    var draftMinutes: Double {
-        get { storedDraft / 60 }
-        set {
-            guard newValue.isFinite else { return }
-            draftDuration = min(max(newValue, Self.draftRange.lowerBound), Self.draftRange.upperBound) * 60
-        }
-    }
-
     /// Fired exactly once per countdown, when it reaches zero.
     @ObservationIgnored var onFinished: (() -> Void)?
 
@@ -141,19 +122,6 @@ import Observation
         case .paused(let remaining, let total):
             let extended = min(remaining + seconds, Self.maximumDuration)
             countdown = .paused(remaining: extended, total: total + (extended - remaining))
-        }
-    }
-
-    /// Elapsed fraction of the countdown at `date`, 0...1 (1 once finished, 0 when idle).
-    func progress(at date: Date) -> Double {
-        switch countdown {
-        case .idle:
-            return 0
-        case .finished:
-            return 1
-        case .running(_, let total), .paused(_, let total):
-            guard total > 0, let remaining = countdown.remaining(at: date) else { return 0 }
-            return min(1, max(0, (total - remaining) / total))
         }
     }
 

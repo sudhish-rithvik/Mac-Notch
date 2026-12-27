@@ -8,7 +8,7 @@ import Testing
     @Observable final class Shown {
         var index = 0
         var refuses: Set<Int> = []
-        var segments = ["house", "battery.100", "bolt.fill", "tray"].map { PageBar.Segment(title: $0, symbol: $0, tint: nil) }
+        var segments = ["house", "battery.100", "bolt.fill", "tray"].map { PageBar.Segment(title: $0, symbol: $0) }
     }
 
     private struct Host: View {
@@ -86,9 +86,9 @@ import Testing
         try await wait { own.segmentCount == 3 && own.frame.width < width }
         #expect(own.segmentCount == 3 && own.frame.width < width)
         let before = own.image(forSegment: 0)
-        shown.segments[0] = .init(title: "Star", symbol: "star", tint: .init(red: 1, green: 0, blue: 0))
+        shown.segments[0] = .init(title: "Star", symbol: "star")
         try await wait { own.image(forSegment: 0) !== before }
-        #expect(own.image(forSegment: 0)?.isTemplate == false && own.toolTip(forSegment: 0) == "Star")
+        #expect(own.toolTip(forSegment: 0) == "Star")
         #expect(bars(window).own === own)
     }
 }

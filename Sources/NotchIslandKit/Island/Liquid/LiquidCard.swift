@@ -4,14 +4,19 @@ import SwiftUI
 /// What the liquid card shows: the volume (for a change macOS shows its own card for, an AirPods
 /// stem swipe), or headphones that just connected.
 nonisolated enum LiquidCardKind: Equatable, Sendable {
-    case volume(name: String)
     case airPods(AirPodsInfo)
 
     /// macOS's card it lies on.
     var card: SystemVolumeCard.Kind {
         switch self {
-        case .volume: .volume
         case .airPods: .airPods
+        }
+    }
+
+    /// The island's own banner for the same thing.
+    var banner: BannerKind {
+        switch self {
+        case .airPods(let info): .airPods(info)
         }
     }
 
@@ -19,7 +24,6 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
     /// card's window but stays longer.
     var lifetimeKey: String {
         switch self {
-        case .volume: "volume"
         case .airPods(let info): info.listeningMode == nil ? "airPods" : "airPodsMode"
         }
     }
@@ -40,12 +44,6 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
     /// after the last change, having shrunk to 90 % in its last half second, measured), so it
     /// neither leaves the card bare nor stays after it.
     static let searchTime: TimeInterval = 1.0
-    /// Quick while the card is due to come up (and may have to be followed elsewhere), slower
-    /// after: the way out is timed from the last change, not from seeing the card go. The window
-    /// list is read off the main thread (it was a third of the main thread's work per change).
-    /// The volume card stays this much longer than the island's own volume banner (asked for,
-    /// October 13: a volume set on the AirPods left it too soon).
-    static let volumeLinger: TimeInterval = 0.17
     static let quickPoll: Duration = .milliseconds(25)
     static let slowPoll: Duration = .milliseconds(60)
     static let quickPollTime: TimeInterval = 0.6
@@ -109,34 +107,6 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
     }
 
     var isShown: Bool { state.isShown }
-
-    /// A volume change. True when this card answers it (the island shows nothing then).
-    func handleLevel(_ kind: LevelKind, source: LevelChangeSource, duration: TimeInterval, flows: Bool = true) -> Bool {
-        guard kind == .volume else { return false }
-        let duration = duration + Self.volumeLinger
-        if source == .external || isShown { lastChange = Date() }
-        if state.isLeaving {
-            // Running back as the volume changes again: back to the card.
-            return source == .external || source == .key ? comeBack(duration: duration) : false
-        }
-        if isShown {
-            if case .airPods = state.kind {} else { state.kind = .volume(name: model.levels.outputName) }
-            hideAfter = max(hideAfter, Date().addingTimeInterval(duration))
-            return true
-        }
-        guard source == .external else { return false }
-        return begin(.volume(name: model.levels.outputName), duration: duration, islandBanner: .levelCovering(.volume), flows: flows)
-    }
-
-    /// The volume was touched elsewhere without moving (a stem swipe at the top or bottom of the
-    /// range): macOS keeps its volume card up for it (2.7–2.9 s seen, where 1.56 s was expected and
-    /// the cover left it bare), so the cover's time starts again too.
-    func volumeTouched() {
-        guard watchingKey == "volume", cardSeen else { return }
-        lastChange = Date()
-        Log.levels.notice("volume touched without moving: the cover stays with macOS's card")
-        if state.isLeaving { _ = comeBack(duration: Self.volumeLinger) }
-    }
 
     /// Headphones connected, the island's card meant to cover macOS's. True when this card shows them.
     func airPodsConnected(_ info: AirPodsInfo, duration: TimeInterval, flows: Bool = true) -> Bool {
@@ -207,7 +177,6 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
             self?.land(after: LiquidFlow.out.total)
         }
         Log.levels.notice("liquid card out to \(window.logDescription, privacy: .public)")
-        DiagnosticsFlow.record("liquid card out (\(String(describing: kind.card))) to \(window.logDescription)")
     }
 
     /// A change while the liquid runs back (macOS's card comes up again): the drop turns round from
@@ -228,9 +197,8 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
         }
         let situation = model.fullscreen.fullscreenApps.count
         watchCard(situation: situation, duration: duration, flowing: true, kind: state.kind,
-                  islandBanner: .levelCovering(.volume), flows: true)
+                  islandBanner: state.kind.banner, flows: true)
         Log.levels.notice("liquid card comes back")
-        DiagnosticsFlow.record("liquid card comes back")
         return true
     }
 
@@ -299,7 +267,6 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
             }
         }
         Log.levels.notice("liquid card back")
-        DiagnosticsFlow.record("liquid card back")
     }
 
     /// The window goes, with all that was under way in it: the drop is home, never left, or has no
@@ -468,19 +435,6 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
         }
     }
 
-    /// For the report: where macOS's card is expected now, what was learnt of its lifetime, and the
-    /// frames worked out.
-    var diagnosticsSummary: String {
-        let situation = model.fullscreen.fullscreenApps.count
-        let expected = model.metrics.map {
-            memory.expected(fullscreenApps: situation, notch: $0.notchRect, screen: $0.screenFrame).logDescription
-        } ?? "no screen"
-        let lifetimes = SystemCardLifetimes.defaults.keys.sorted()
-            .map { "\($0) \(String(format: "%.2f", self.lifetimes.lifetime($0))) s" }.joined(separator: ", ")
-        return "\(isShown ? "showing \(state.kind)" : "idle"); card expected at \(expected) (situation \(situation)); "
-            + "card lasts \(lifetimes); \(framesCache.count) moves worked out"
-    }
-
     /// The island banner covering macOS's card of the same kind (the AirPods one changes as their
     /// batteries come in).
     static func isCover(_ banner: BannerKind, like cover: BannerKind) -> Bool {
@@ -527,7 +481,7 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
     /// whenever the situation or the card's place changes. Frames an earlier launch worked out are
     /// read from disk (`LiquidFrames.Store`); with both cards' flow turned off, nothing is done.
     func prewarm() {
-        let cards = Self.flowingCards(volume: model.preferences.liquidVolume, airPods: model.preferences.liquidAirPods)
+        let cards = Self.flowingCards(airPods: model.preferences.liquidAirPods)
         guard !cards.isEmpty, let metrics = model.metrics, !isShown else { return }
         let situation = model.fullscreen.fullscreenApps.count
         let window = memory.expected(fullscreenApps: situation, notch: metrics.notchRect, screen: metrics.screenFrame)
@@ -547,8 +501,8 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
     }
 
     /// The cards the liquid runs out to, by the user's switches.
-    nonisolated static func flowingCards(volume: Bool, airPods: Bool) -> [SystemVolumeCard.Kind] {
-        (volume ? [.volume] : []) + (airPods ? [.airPods] : [])
+    nonisolated static func flowingCards(airPods: Bool) -> [SystemVolumeCard.Kind] {
+        airPods ? [.airPods] : []
     }
 
     /// What `prewarm` works out: for each card, the way out to macOS's card in `window` and back,
@@ -659,7 +613,7 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
     private var pending: LiquidBlob?
     /// When the drop left the notch: its neck thins with that time, also through a move.
     private var leftNotch: Date?
-    var kind: LiquidCardKind = .volume(name: "")
+    var kind: LiquidCardKind = .airPods(AirPodsInfo(name: "", model: .airPods))
     /// The island's surface (glass and shade) the landed card becomes, and its content.
     var surfaceShown = false
     var contentVisible = false
@@ -674,13 +628,6 @@ nonisolated enum LiquidCardKind: Equatable, Sendable {
     /// Running back into the notch.
     var isLeaving: Bool {
         if case .back = motion { true } else { false }
-    }
-
-    var isAnimating: Bool {
-        switch motion {
-        case .out, .move, .back: true
-        case .landed, nil: false
-        }
     }
 
     /// Where the drop is headed (or lies).
@@ -872,8 +819,6 @@ struct LiquidCardContent: View {
 
     var body: some View {
         switch kind {
-        case .volume(let name):
-            SystemVolumeCardContent(name: name)
         case .airPods(let info):
             LiquidAirPodsContent(info: info)
         }
@@ -920,7 +865,7 @@ struct LiquidAirPodsContent: View {
             // The battery ring in both: macOS's noise-control card keeps it (seen).
             if let level {
                 ZStack {
-                    Circle().stroke(SystemVolumeCardContent.faint(colorScheme).opacity(0.16), lineWidth: Self.ringWidth)
+                    Circle().stroke((colorScheme == .dark ? Color.white : .black).opacity(0.16), lineWidth: Self.ringWidth)
                     // Still, as macOS's ring under it: an animated fill was redrawn on the CPU every
                     // frame (and ran ahead of or behind macOS's).
                     Circle()

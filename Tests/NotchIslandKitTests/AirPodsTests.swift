@@ -33,6 +33,14 @@ import Testing
     @Test func demoRoute() {
         #expect(AppCommand.parse(URL(string: "notchisland://demo/airpods")!) == .demo(.airPods))
     }
+
+    @Test func noticeDurationsAreClampedAndStored() {
+        let defaults = UserDefaults(suiteName: "NoticeDurations.\(UUID().uuidString)")!
+        defaults.set(99.0, forKey: Preferences.Key.powerDuration)
+        let preferences = Preferences(defaults: defaults)
+        #expect(preferences.powerDuration == Preferences.noticeDurationRange.upperBound)
+        #expect(preferences.airPodsDuration == 5 && preferences.airPodsSystemCard == .cover)
+    }
 }
 
 @Suite struct TopEdgeOverlayTests {
@@ -42,11 +50,4 @@ import Testing
         #expect(!TopEdgeOverlays.isOverlay(CGRect(x: 0, y: 38, width: 1280, height: 800)))   // a window
     }
 
-    @Test func noticeDurationsAreClampedAndStored() {
-        let defaults = UserDefaults(suiteName: "NoticeDurations.\(UUID().uuidString)")!
-        defaults.set(99.0, forKey: Preferences.Key.levelDuration)
-        let preferences = Preferences(defaults: defaults)
-        #expect(preferences.levelDuration == Preferences.noticeDurationRange.upperBound)
-        #expect(preferences.airPodsDuration == 5 && preferences.powerDuration == 3 && preferences.airPodsSystemCard == .cover)
-    }
 }

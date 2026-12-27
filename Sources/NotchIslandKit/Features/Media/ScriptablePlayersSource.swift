@@ -312,8 +312,10 @@ final class ScriptablePlayersSource: MediaSource {
         guard let url = components.url else { return nil }
         do {
             // A session of its own, closed after the picture: a kept-alive connection timed out idle
-            // between tracks and logged network errors (`DiagnosticsNetwork`).
-            let (data, response) = try await DiagnosticsNetwork.data(for: URLRequest(url: url, timeoutInterval: 20))
+            // between tracks and logged network errors.
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.finishTasksAndInvalidate() }
+            let (data, response) = try await session.data(for: URLRequest(url: url, timeoutInterval: 20))
             guard (response as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty else { return nil }
             return data
         } catch {

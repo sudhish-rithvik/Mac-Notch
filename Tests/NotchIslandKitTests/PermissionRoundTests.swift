@@ -54,7 +54,7 @@ import Testing
                     self.up[kind] = nil
                     if answer == .allows { self.allowed.insert(kind) }
                     // Closed without the switch turned on: macOS tells nobody.
-                    else if kind == .systemAudio || kind == .calendars { self.refused.insert(kind) }
+                    else if kind == .systemAudio { self.refused.insert(kind) }
                 }
                 await Task.yield()
             }
@@ -75,15 +75,15 @@ import Testing
     @Test func aNewMacIsAskedForEverythingOneAfterTheOther() async {
         let someone = Someone()
         await run(someone)
-        #expect(someone.asked == [.systemAudio, .calendars, .inputMonitoring, .accessibility])
+        #expect(someone.asked == [.systemAudio, .accessibility])
         #expect(someone.answered == someone.asked)
         #expect(someone.mostAtOnce == 1)
-        #expect(someone.allowed.count == 4)
+        #expect(someone.allowed.count == 2)
     }
 
     @Test func aNoIsTakenAndTheNextIsAsked() async {
         let someone = Someone()
-        someone.answers = [.systemAudio: .refuses, .calendars: .refuses, .inputMonitoring: .refuses, .accessibility: .refuses]
+        someone.answers = [.systemAudio: .refuses, .accessibility: .refuses]
         await run(someone)
         #expect(someone.asked == PermissionRound.order)
         #expect(someone.mostAtOnce == 1)
@@ -94,17 +94,17 @@ import Testing
     @Test func aQuestionThatIsNotSeenDoesNotHoldTheOthersUp() async {
         let someone = Someone()
         someone.questionIsSeen = false
-        someone.answers = [.inputMonitoring: .refuses]
+        someone.answers = [.accessibility: .refuses]
         await run(someone)
         #expect(someone.asked == PermissionRound.order)
         #expect(someone.looks < PermissionRound.looksAtMost)
-        // The switches themselves are put in front of the user then, and only those: the other two are answered in the question.
-        #expect(someone.opened == [.inputMonitoring, .accessibility])
+        // The switches themselves are put in front of the user then, and only those: the sound is answered in the question.
+        #expect(someone.opened == [.accessibility])
     }
 
     @Test func oneLeftUpIsWaitedForAndGivenUpInTheEnd() async {
         let someone = Someone()
-        someone.answers = [.calendars: .ignores]
+        someone.answers = [.systemAudio: .ignores]
         await run(someone)
         #expect(someone.asked == PermissionRound.order)
         #expect(someone.looks > PermissionRound.looksAtMost)
@@ -112,10 +112,10 @@ import Testing
 
     @Test func whatIsAllowedOrOffIsNotAskedFor() async {
         let someone = Someone()
-        someone.allowed = [.inputMonitoring]
-        someone.unneeded = [.calendars]
+        someone.allowed = [.systemAudio]
+        someone.unneeded = [.accessibility]
         await run(someone)
-        #expect(someone.asked == [.systemAudio, .accessibility])
+        #expect(someone.asked.isEmpty)
     }
 
     /// macOS 27.3: nothing comes up for Accessibility, so its list is opened at once and waited at.
@@ -124,7 +124,7 @@ import Testing
         someone.hasQuestions = false
         await run(someone)
         #expect(someone.opened == [.accessibility])
-        #expect(someone.allowed.count == 4)
+        #expect(someone.allowed.count == 2)
     }
 
     /// The steps lie beside System Settings, never on it while there is room, and always on the screen.
@@ -144,7 +144,7 @@ import Testing
         #expect(!steps.contains("ACCESSIBILITY_") && !steps.contains("BYPASS_") && steps.contains(OverrideLabels.allow))
     }
 
-    /// System Settings would take the user out of an app in full screen: those two wait until it is left, the others come over it.
+    /// System Settings would take the user out of an app in full screen: that one waits until it is left, the other comes over it.
     @Test func theSwitchesWaitForTheEndOfAFilm() async {
         let someone = Someone()
         someone.filmFor = 60
@@ -158,21 +158,21 @@ import Testing
         }
         round.start(isNew: true)
         while round.isRunning { await Task.yield() }
-        #expect(askedInTheFilm == [.systemAudio, .calendars])
-        #expect(someone.asked == PermissionRound.order && someone.allowed.count == 4 && someone.opened.isEmpty)
+        #expect(askedInTheFilm == [.systemAudio])
+        #expect(someone.asked == PermissionRound.order && someone.allowed.count == 2 && someone.opened.isEmpty)
     }
 
     /// macOS puts no question up for what was refused once: it is not waited for.
     @Test func whatWasRefusedBeforeIsNotAskedFor() async {
         let someone = Someone()
-        someone.refused = [.inputMonitoring]
+        someone.refused = [.systemAudio]
         await run(someone)
-        #expect(someone.asked == [.systemAudio, .calendars, .accessibility])
+        #expect(someone.asked == [.accessibility])
     }
 
     @Test func nobodyIsAskedTwice() async {
         let first = Someone()
-        first.answers = [.calendars: .refuses]
+        first.answers = [.systemAudio: .refuses]
         await run(first)
         let second = Someone()
         await run(second)
@@ -188,14 +188,14 @@ import Testing
         #expect(someone.asked.isEmpty)
     }
 
-    /// macOS opens the app again for Input Monitoring: the rest is asked then, and that one not again.
+    /// The app quit at the first question: the rest is asked then, and that one not again.
     @Test func aRoundTheAppWasQuitInGoesOn() async {
         let someone = Someone()
-        someone.answers = [.inputMonitoring: .ignores]
+        someone.answers = [.systemAudio: .ignores]
         let round = PermissionRound(defaults: defaults)
         round.hooks = someone.hooks()
         round.start(isNew: true)
-        while someone.asked.last != .inputMonitoring { await Task.yield() }
+        while someone.asked.last != .systemAudio { await Task.yield() }
         round.stop()
         #expect(!round.isRunning)
         let later = Someone()
@@ -212,6 +212,4 @@ import Testing
         #expect(!round.isRunning)
         #expect(defaults.object(forKey: PermissionRound.key) == nil)
     }
-
-    @Test func itIsNoSetting() { #expect(!AppSettingsStore.isSetting(PermissionRound.key)) }
 }

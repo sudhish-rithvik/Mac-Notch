@@ -14,15 +14,9 @@ import SwiftUI
 struct RulerScale: NSViewRepresentable {
     /// The value under the marker.
     let value: Int
-    let range: ClosedRange<Int>
     /// The first value the ruler settles on; the ones under it are landmarks beside the scale.
     let first: Int
     let isEditable: Bool
-    let showsLabels: Bool
-    /// Its ticks go on, faint, outside its range (`TimerRuler.isEndless`).
-    var isEndless = false
-    let tint: Color
-    let ends: ButtonLook.Corners
     /// The user moved the ruler onto this value.
     let onValue: (Int) -> Void
     let onInteraction: (Bool) -> Void
@@ -32,20 +26,16 @@ struct RulerScale: NSViewRepresentable {
     func updateNSView(_ view: RulerScrollView, context: Context) {
         view.onValue = onValue
         view.onInteraction = onInteraction
-        view.show(RulerScrollView.Scale(range: range, first: first, isEditable: isEditable, showsLabels: showsLabels, isEndless: isEndless,
-                                        tint: tint.resolve(in: context.environment), ends: ends), value: value)
+        view.show(RulerScrollView.Scale(first: first, isEditable: isEditable, tint: TimerRuler.tint.resolve(in: context.environment)), value: value)
     }
 }
 
 final class RulerScrollView: NSScrollView {
     struct Scale: Equatable {
-        var range: ClosedRange<Int>
+        let range = TimerRuler.range
         var first: Int
         var isEditable: Bool
-        var showsLabels: Bool
-        var isEndless = false
         var tint: Color.Resolved
-        var ends: ButtonLook.Corners
 
         /// The value under the marker when the scale is scrolled to `offset`.
         func value(at offset: CGFloat) -> Int {
@@ -306,7 +296,6 @@ final class RulerScaleView: NSView {
     /// The ticks' own layer, moved by `shift` under the view's.
     private let content = CALayer()
     private var ticks: [Int: CALayer] = [:]
-    private var labels: [Int: CALayer] = [:]
     private var pixel: CGFloat = 0.5
 
     /// How far the ticks are drawn from where the view has them (`RulerScrollView.align`).
@@ -344,35 +333,21 @@ final class RulerScaleView: NSView {
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         ticks.values.forEach { $0.removeFromSuperlayer() }
-        labels.values.forEach { $0.removeFromSuperlayer() }
         ticks.removeAll(keepingCapacity: true)
-        labels.removeAll(keepingCapacity: true)
         let spacing = TimerRuler.tickSpacing
-        let top = scale.showsLabels ? Tick.labelHeight + Tick.labelGap : 0
-        let radius = scale.ends.radius(height: Tick.width)
         // As many as are seen beside its first and last values, and a few more for where it is pulled past those.
-        let more = scale.isEndless ? Int((margin / spacing).rounded(.up)) + 8 : 0
+        let more = Int((margin / spacing).rounded(.up)) + 8
         for minute in scale.range.lowerBound - more...scale.range.upperBound + more {
             let left = margin + CGFloat(minute - scale.first) * spacing
-            let inset = minute % 5 == 0 ? 0 : Tick.minorInset
             let tick = CALayer()
-            tick.frame = whole(CGRect(x: left + (spacing - Tick.width) / 2, y: top + inset,
-                                      width: Tick.width, height: max(0, bounds.height - top - 2 * inset)))
-            tick.cornerRadius = radius
+            tick.frame = whole(CGRect(x: left + (spacing - Tick.width) / 2, y: Tick.inset(minute),
+                                      width: Tick.width, height: max(0, bounds.height - 2 * Tick.inset(minute))))
+            tick.cornerRadius = Tick.width / 2
             tick.cornerCurve = .continuous
             tick.backgroundColor = tickColor(scale, minute, value: value)
             tick.contentsScale = 1 / pixel
             content.addSublayer(tick)
             ticks[minute] = tick
-            guard scale.showsLabels, minute % 5 == 0, scale.range.contains(minute), let number = Self.number(minute, tint: scale.tint, isPast: minute > value, pixel: pixel) else { continue }
-            // Its text centred in its column, over the tick, as the resting picture has it.
-            let label = CALayer()
-            label.frame = whole(CGRect(x: left + (spacing - number.size.width) / 2, y: (Tick.labelHeight - number.size.height) / 2,
-                                       width: number.size.width, height: number.size.height))
-            label.contentsScale = 1 / pixel
-            label.contents = number.image
-            content.addSublayer(label)
-            labels[minute] = label
         }
     }
 
@@ -384,57 +359,7 @@ final class RulerScaleView: NSView {
         // Past the value: dimmed. The ticks in (lower, upper] change sides.
         for minute in (min(old, new) + 1)...max(old, new) where scale.range.contains(minute) {
             ticks[minute]?.backgroundColor = tickColor(scale, minute, value: new)
-            if let label = labels[minute] {
-                label.contents = Self.number(minute, tint: scale.tint, isPast: minute > new, pixel: pixel)?.image
-            }
         }
-    }
-
-    // MARK: The numbers
-
-    private struct NumberKey: Hashable {
-        let minute: Int
-        let tint: Color.Resolved
-        let isPast: Bool
-        let pixel: CGFloat
-    }
-
-    /// Drawn once each (a scale's numbers are the same every time it wakes).
-    private static var numbers: [NumberKey: (image: CGImage, size: CGSize)] = [:]
-
-    /// `TickLabel`'s type: 10-point rounded semibold, its figures all as wide.
-    private static let numberFont: NSFont = {
-        let base = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
-        return base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 10) } ?? base
-    }()
-
-    /// A fifth minute's number as `TickLabel` draws it: a picture of its text and its size in points.
-    private static func number(_ minute: Int, tint: Color.Resolved, isPast: Bool, pixel: CGFloat) -> (image: CGImage, size: CGSize)? {
-        let key = NumberKey(minute: minute, tint: tint, isPast: isPast, pixel: pixel)
-        if let number = numbers[key] { return number }
-        var color = tint
-        color.opacity *= isPast ? 0.4 : 0.9
-        let text = NSAttributedString(string: "\(minute)", attributes: [
-            .font: numberFont, .foregroundColor: NSColor(cgColor: color.cgColor) ?? .orange,
-        ])
-        let bounds = text.boundingRect(with: CGSize(width: 1000, height: 1000), options: [.usesLineFragmentOrigin])
-        func up(_ value: CGFloat) -> CGFloat { (value / pixel).rounded(.up) * pixel }
-        let size = CGSize(width: up(bounds.width), height: up(bounds.height))
-        let scale = 1 / pixel
-        guard let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8,
-                                      bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-        context.scaleBy(x: scale, y: scale)
-        context.translateBy(x: 0, y: size.height)
-        context.scaleBy(x: 1, y: -1)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-        text.draw(with: CGRect(origin: .zero, size: size), options: [.usesLineFragmentOrigin])
-        NSGraphicsContext.restoreGraphicsState()
-        guard let image = context.makeImage() else { return nil }
-        if numbers.count > 400 { numbers.removeAll(keepingCapacity: true) }
-        numbers[key] = (image, size)
-        return (image, size)
     }
 
     /// The scale shown `distance` before where it is, onto it over three frames: as SwiftUI's
@@ -453,7 +378,7 @@ final class RulerScaleView: NSView {
 
     private func tickColor(_ scale: RulerScrollView.Scale, _ minute: Int, value: Int) -> CGColor {
         var color = scale.tint
-        color.opacity *= Float(Tick.opacity(minute, value: value, in: scale.range))
+        color.opacity *= Float(Tick.opacity(minute, value: value))
         return color.cgColor
     }
 

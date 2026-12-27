@@ -41,8 +41,6 @@ enum IslandMenuBuilder {
     static func buildExpression(_ items: [IslandMenuItem]) -> [IslandMenuItem] { items }
     static func buildBlock(_ parts: [IslandMenuItem]...) -> [IslandMenuItem] { parts.flatMap { $0 } }
     static func buildOptional(_ part: [IslandMenuItem]?) -> [IslandMenuItem] { part ?? [] }
-    static func buildEither(first part: [IslandMenuItem]) -> [IslandMenuItem] { part }
-    static func buildEither(second part: [IslandMenuItem]) -> [IslandMenuItem] { part }
     static func buildArray(_ parts: [[IslandMenuItem]]) -> [IslandMenuItem] { parts.flatMap { $0 } }
 }
 
@@ -105,8 +103,6 @@ final class IslandMenuAnchorView: NSView {
         /// The button whose release may pick a row (drag-and-release, as the system's menus).
         let releaseType: NSEvent.EventType
     }
-
-    var isOpen: Bool { current != nil }
 
     func register(_ view: IslandMenuAnchorView) {
         anchors.add(view)

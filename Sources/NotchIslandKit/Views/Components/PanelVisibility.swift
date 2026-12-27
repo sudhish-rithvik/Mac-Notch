@@ -37,45 +37,15 @@ extension EnvironmentValues {
     @Entry var panelPageShown: PanelPageShown? = nil
 }
 
-/// Takes a layer's running animation off once what it is on is hidden, and for longer than a panel takes to close or a page to
-/// turn. Unseen, at opacity 0 or hidden outright, it had the window server render all the glass over it at every frame: under a
-/// question's card 144 mW against 16, behind another page of the panel ~970 against 17 (measured, Dec 26).
-@MainActor final class UnseenRest {
-    static let after: TimeInterval = 1.2
-
-    private(set) var isResting = false
-    private var isHidden: Bool?
-    private let pending = DelayedAction()
-
-    /// `begins` once the animation is to go. Shown again, it is to be back at once.
-    func follow(hidden: Bool, begins: @escaping @MainActor () -> Void) {
-        guard hidden != isHidden else { return }
-        let isFirst = isHidden == nil
-        isHidden = hidden
-        guard hidden, !isFirst else {
-            pending.cancel()
-            isResting = hidden
-            return
-        }
-        pending.schedule(after: Self.after) { [weak self] in
-            self?.isResting = true
-            begins()
-        }
-    }
-}
-
 private struct WhileShown: ViewModifier {
     let start: () -> Void
     let stop: () -> Void
     @Environment(\.panelHiding) private var panelHiding
     @Environment(\.panelPageShown) private var pageShown
-    @Environment(\.isWidgetPreview) private var isPreview
-    @Environment(\.isHeaderPicture) private var isHeaderPicture
     @State private var isRunning = false
 
     func body(content: Content) -> some View {
         let isHidden = panelHiding?.isHidden == true || pageShown?.isShown == false
-            || ((isPreview || isHeaderPicture) && !SettingsPresence.shared.isShown)
         content
             .onAppear { set(!isHidden) }
             .onDisappear { set(false) }
@@ -86,33 +56,6 @@ private struct WhileShown: ViewModifier {
         guard running != isRunning else { return }
         isRunning = running
         running ? start() : stop()
-    }
-}
-
-/// `content` with a `reading` that stands still while its page is hidden: neither asked for nor
-/// observed then. A graph of the last minutes is drawn into a picture, and the monitors go on
-/// noting for it at rest: every page kept hidden drew its graph anew each 15 s, unseen.
-struct ReadWhileShown<Reading, Content: View>: View {
-    let reading: () -> Reading
-    @ViewBuilder let content: (Reading) -> Content
-    @Environment(\.panelHiding) private var panelHiding
-    @Environment(\.panelPageShown) private var pageShown
-    @State private var last = Last()
-
-    private final class Last { var reading: Reading? }
-
-    init(_ reading: @escaping () -> Reading, @ViewBuilder content: @escaping (Reading) -> Content) {
-        self.reading = reading
-        self.content = content
-    }
-
-    var body: some View { content(current(isHidden: panelHiding?.isHidden == true || pageShown?.isShown == false)) }
-
-    private func current(isHidden: Bool) -> Reading {
-        if isHidden, let kept = last.reading { return kept }
-        let reading = reading()
-        last.reading = reading
-        return reading
     }
 }
 
@@ -137,17 +80,8 @@ struct PanelTimelineView<Schedule: TimelineSchedule, Content: View>: View {
     @ViewBuilder let content: (TimelineViewDefaultContext) -> Content
     @Environment(\.panelHiding) private var panelHiding
     @Environment(\.panelPageShown) private var pageShown
-    /// The editor's canvas is a picture: one entry, never a tick.
-    @Environment(\.widgetRenderMode) private var renderMode
-    /// Settings' pictures (the gallery's previews, the stage's header) tick only while Settings
-    /// is on screen: it is kept while closed (`SettingsWindow`), and their clocks woke the app
-    /// every second for nothing.
-    @Environment(\.isWidgetPreview) private var isPreview
-    @Environment(\.isHeaderPicture) private var isHeaderPicture
 
-    private var isHidden: Bool {
-        panelHiding?.isHidden == true || pageShown?.isShown == false || ((isPreview || isHeaderPicture) && !SettingsPresence.shared.isShown)
-    }
+    private var isHidden: Bool { panelHiding?.isHidden == true || pageShown?.isShown == false }
 
     init(_ schedule: Schedule, @ViewBuilder content: @escaping (TimelineViewDefaultContext) -> Content) {
         self.schedule = schedule
@@ -155,6 +89,6 @@ struct PanelTimelineView<Schedule: TimelineSchedule, Content: View>: View {
     }
 
     var body: some View {
-        TimelineView(PanelTimeline(base: schedule, isPaused: isHidden || renderMode == .canvas), content: content)
+        TimelineView(PanelTimeline(base: schedule, isPaused: isHidden), content: content)
     }
 }
