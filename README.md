@@ -33,6 +33,10 @@ Swift 6, SwiftUI, macOS 27.
 
 ---
 
+## Build from source
+
+On a Mac with the required Swift and Xcode toolchain, run `./Scripts/run.sh` from the repository root to build and launch the app. See [the architecture guide](docs/ARCHITECTURE.md) for the project layout and [CONTEXT.md](CONTEXT.md) for feature and release details.
+
 ## What's new in v0.9.7
 
 Your AI agents at a glance, an island that stays put as you swipe, and a clearer Settings.
