@@ -19,7 +19,8 @@ Mac-Notch/
 │       ├── DesignSystem/          ← IslandGlass (the material), shapes, metrics, motion
 │       ├── Views/                 ← SwiftUI: Compact/, Banner/, Expanded/, Widgets/, Agents/, Components/
 │       ├── Features/              ← one folder per feature: Media, Power, Shelf, Timers, Widgets (the fixed pages),
-│       │                            Voice, Agents, AirPods, Anchor, ScreenRecording, SystemStats, Thermals
+│       │                            Voice, Input (keyboard and trackpad off), Agents, AirPods, Anchor, ScreenRecording,
+│       │                            SystemStats, Thermals
 │       ├── Settings/              ← Preferences ("ni2." UserDefaults keys); there is no Settings window
 │       └── System/                ← permissions, haptics, launch at login, logging
 ├── Tests/NotchIslandKitTests/     ← Swift Testing suites

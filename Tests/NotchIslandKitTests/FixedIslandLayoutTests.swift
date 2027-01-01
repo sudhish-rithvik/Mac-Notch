@@ -5,7 +5,7 @@ import Testing
 
 /// The app's fixed pages: every widget on its cells, none over another, and each of them drawn.
 @MainActor @Suite struct FixedIslandLayoutTests {
-    nonisolated private static let pages: [ExpandedPage] = [.home, .timer, .battery, .calendar]
+    nonisolated private static let pages: [ExpandedPage] = [.home, .timer, .battery, .calendar, .input]
 
     @Test func musicHasThreeQuartersAndVoiceTheRest() {
         let board = FixedIslandLayout.home, voice = FixedIslandLayout.voice
@@ -18,6 +18,7 @@ import Testing
         var cells = FixedIslandLayout.board(for: page).widgets.map(\.frame)
         if page == .home { cells.append(FixedIslandLayout.voice) }
         if page == .calendar { cells.append(FixedIslandLayout.wholePage) }
+        if page == .input { cells += [FixedIslandLayout.keyboard, FixedIslandLayout.trackpad] }
         let grid = BoardGrid.standard
         var taken = Array(repeating: 0, count: grid.columns * grid.rows)
         for rect in cells {

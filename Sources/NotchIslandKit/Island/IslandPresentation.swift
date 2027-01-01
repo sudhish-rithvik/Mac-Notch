@@ -67,7 +67,7 @@ nonisolated extension IslandPresentation {
     }
 }
 
-/// A page of the panel: home, the shelf, the timer, the battery, the calendar. Named by a string.
+/// A page of the panel: home, the shelf, the timer, the battery, the calendar, the keyboard and trackpad. Named by a string.
 nonisolated struct ExpandedPage: RawRepresentable, Sendable, Hashable, Codable, CaseIterable, Identifiable {
     let rawValue: String
 
@@ -86,6 +86,8 @@ nonisolated struct ExpandedPage: RawRepresentable, Sendable, Hashable, Codable, 
     static let battery = ExpandedPage(own: "battery")
     /// Month calendar and upcoming meetings from the Mac's synced accounts.
     static let calendar = ExpandedPage(own: "calendar")
+    /// The MacBook's own keyboard and trackpad, each with a switch that turns it off (`BuiltInInput`).
+    static let input = ExpandedPage(own: "input")
     /// While the screen is recorded, what the pointer over the notch opens instead of the panel: the
     /// time and Stop (`RecordingCard`). Never in the picker, never stored.
     static let recording = ExpandedPage(own: "recording")
@@ -104,7 +106,7 @@ nonisolated struct ExpandedPage: RawRepresentable, Sendable, Hashable, Codable, 
     var hasLiveStrip: Bool { isBoard || self == .shelf }
 
     /// The island's own pages, in the panel's order.
-    static let allCases: [ExpandedPage] = [.home, .shelf, .timer, .battery, .calendar]
+    static let allCases: [ExpandedPage] = [.home, .shelf, .timer, .battery, .calendar, .input]
 
     /// Drawn as a board of widgets the user arranges: home, the timer's, the battery's and the calendar's
     /// (the shelf is its own).
@@ -132,6 +134,7 @@ nonisolated struct ExpandedPage: RawRepresentable, Sendable, Hashable, Codable, 
         case .timer: "Timer"
         case .battery: "Stats"
         case .calendar: "Calendar"
+        case .input: "Keyboard & Trackpad"
         case .recording: "Recording"
         case .agent: "Coding Agent"
         case .whatsNew: "What's New"
@@ -146,6 +149,7 @@ nonisolated struct ExpandedPage: RawRepresentable, Sendable, Hashable, Codable, 
         case .timer: "timer"
         case .battery: "chart.bar.xaxis"
         case .calendar: "calendar"
+        case .input: "keyboard"
         case .recording: "record.circle"
         case .agent: "apple.terminal"
         case .whatsNew: "sparkles"

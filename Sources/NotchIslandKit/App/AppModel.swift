@@ -37,6 +37,8 @@ import Observation
     let fullscreen = FullscreenMonitor()
     /// Home's Voice to Text.
     let voice = VoiceToText()
+    /// The MacBook's own keyboard and trackpad, switched off and on.
+    let input: BuiltInInput
     /// Coding agents: at work, done, or waiting for a permission (Settings ▸ AI Live Activities).
     let agents = AgentCenter()
     /// The screens connected, and the notice a monitor plugged in brings.
@@ -135,8 +137,9 @@ import Observation
     /// The AirPods' card that runs out to macOS's own when that one is not under the notch.
     @ObservationIgnored private(set) lazy var liquidCard = LiquidCard(model: self)
 
-    init(preferences: Preferences = Preferences()) {
+    init(preferences: Preferences = Preferences(), input: BuiltInInput = BuiltInInput()) {
         self.preferences = preferences
+        self.input = input
         haptics = Haptics(preferences: preferences)
         controller = IslandController(model: self)
         recorder.onStop = { [weak self] in self?.controller.recordingStopped() }
@@ -160,6 +163,8 @@ import Observation
         // Before the features: what they would ask for by themselves waits for its turn.
         startPermissionRound()
         battery.start(power: power)
+        input.start()
+        activity.onEdge = { [weak self] in self?.input.activityChanged($0) }
         activity.start()
         power.start()
         airPods.start()
@@ -230,6 +235,7 @@ import Observation
         airPods.stop()
         listeningModes.stop()
         activity.stop()
+        input.stop()
         permissionRound.stop()
         permissions.stop()
         windowController?.stop()

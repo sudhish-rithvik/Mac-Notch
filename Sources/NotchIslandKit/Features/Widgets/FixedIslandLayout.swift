@@ -27,6 +27,11 @@ nonisolated enum FixedIslandLayout {
     static let wholePage = GridRect(column: 0, row: 0, width: 12, height: 3)
     static let calendar = WidgetBoard(widgets: [])
 
+    // The keyboard's switch and the trackpad's, half the page each (`KeyboardTile`, `TrackpadTile`).
+    static let keyboard = GridRect(column: 0, row: 0, width: 6, height: 3)
+    static let trackpad = GridRect(column: 6, row: 0, width: 6, height: 3)
+    static let input = WidgetBoard(widgets: [])
+
     // CPU, GPU and memory are sampled only while this page is visible.
     static let stats = WidgetBoard(widgets: [
         widget(.systemStats, 0, 0, 6, 3, [.cpuLoad, .gpuLoad, .memoryLoad]),
@@ -43,6 +48,7 @@ nonisolated enum FixedIslandLayout {
         case .timer: timer
         case .battery: stats
         case .calendar: calendar
+        case .input: input
         default: home
         }
     }

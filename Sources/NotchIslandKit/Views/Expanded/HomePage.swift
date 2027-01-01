@@ -12,6 +12,9 @@ struct HomePage: View {
                 switch page {
                 case .home: tile(FixedIslandLayout.voice) { VoiceTile(size: $0, corners: $1) }
                 case .calendar: tile(FixedIslandLayout.wholePage) { CalendarTile(size: $0, corners: $1) }
+                case .input:
+                    tile(FixedIslandLayout.keyboard) { KeyboardTile(size: $0, corners: $1) }
+                    tile(FixedIslandLayout.trackpad) { TrackpadTile(size: $0, corners: $1) }
                 default: EmptyView()
                 }
             }

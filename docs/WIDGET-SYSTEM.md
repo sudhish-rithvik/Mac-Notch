@@ -23,7 +23,7 @@ WidgetCanvas(widget:room:) { part in … }   → draws each part at its frame; t
 | `WidgetSlot` | A part's place and what it is: `.text(TextSlot)`, `.button(ButtonSlot)` or `.drawing`. |
 | `TextSlot` | How a text is set: size, weight, design, alignment, lines, tone, the widest text it comes to read. |
 
-`VoiceTile` (Home's last quarter) and `CalendarTile` (the calendar's whole page) are views of their pages, laid over the board's cells
+`VoiceTile` (Home's last quarter), `CalendarTile` (the calendar's whole page), `KeyboardTile` and `TrackpadTile` (half of the Keyboard & Trackpad page each) are views of their pages, laid over the board's cells
 by `HomePage`; they are no widget kinds.
 
 ## Rules of a layout

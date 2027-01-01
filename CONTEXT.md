@@ -17,8 +17,9 @@ On a screen without a notch (a monitor, a MacBook Air M1) it comes out of a notc
   agent works, is done, or waits for a permission; all of what it asks is shown, and Allow and Deny are the user's click and nothing else's. Other apps' and
   macOS's own questions waiting behind other windows, or in a notification, are told of and led to, never answered from the notch.
 - **Voice to Text** (Home's last quarter): what is said, typed where the cursor is in the app in front; recognized on the Mac.
-- **Hover to open**: rest the pointer on the notch and it grows into a panel of five fixed pages: Home (music and Voice to
-  Text), Shelf, Timer, Stats (CPU, GPU, memory, battery, chip temperature, disk) and Calendar.
+- **Hover to open**: rest the pointer on the notch and it grows into a panel of six fixed pages: Home (music and Voice to
+  Text), Shelf, Timer, Stats (CPU, GPU, memory, battery, chip temperature, disk), Calendar and Keyboard & Trackpad.
+- **Keyboard & Trackpad**: a switch turns the MacBook's own keyboard off at one click, another its trackpad after a question; other keyboards and mice go on working.
 - **Shelf**: drop files on the notch to keep them there.
 - **Window Anchor**: a window dragged to the notch is held under it.
 - **Menu bar item**: Quit and Launch at Login. There is no Settings window: preferences are edited in code.
